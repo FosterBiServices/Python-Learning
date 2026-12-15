@@ -884,10 +884,444 @@ print(missing_open["order_id"].tolist())` },
     done: 'You can find missing values, see what the file really held, and choose how to treat them.'
   });
 
+  L.push({
+    id: 'i9', level: 'intermediate', title: 'Converting types safely', minutes: 25, files: ['orders.csv'],
+    learn: ['Reading everything as text first, so nothing is changed behind your back', 'to_numeric and to_datetime with errors="coerce", and counting what didn’t convert', 'Numbers written with $ , % or brackets; whole numbers with gaps (Int64)'],
+    why: 'Converting is where data quietly goes missing. A conversion that stops at the first bad value is annoying; one that turns bad values into blanks without telling you is worse. The safe way converts everything it can and counts the rest.',
+    steps: [
+      { title: 'Read everything as text', text: 'dtype=str keeps every value exactly as it was in the file, and keep_default_na=False stops pandas turning “N/A” into a blank. Now you decide what each column becomes.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv", dtype=str, keep_default_na=False)
+print(orders["amount"].tolist())` },
+      { title: 'Converting can stop at the first bad value', text: 'to_numeric on its own stops with an error at the first value that isn’t a number, here the "N/A".', code: R`pd.to_numeric(orders["amount"])`, error: true },
+      { title: 'Convert what you can, count the rest', text: 'errors="coerce" makes a value it can’t read empty (NaN) instead of stopping. Then compare with the original: a value that was there but is now empty didn’t convert. That count is the important part.', code: R`amount = pd.to_numeric(orders["amount"], errors="coerce")
+failed = amount.isna() & (orders["amount"].str.strip() != "")
+print(amount.sum())
+print(failed.sum(), "value(s) couldn't be read:", orders.loc[failed, "amount"].tolist())` },
+      { title: 'Numbers with symbols', text: 'Remove what isn’t part of the number first. replace with regex=True uses a pattern: [$,%] means “any of these characters”, and the second line turns (15.00) into -15.00, the accounting way of writing a negative.', code: R`prices = pd.Series(["$1,250.50", "80", "(15.00)", "12%"])
+clean = prices.str.replace(r"[$,%]", "", regex=True).str.replace(r"^\((.*)\)$", r"-\1", regex=True)
+print(clean.tolist())
+print(pd.to_numeric(clean, errors="coerce").tolist())` },
+      { title: 'Dates', text: 'to_datetime turns text into dates you can sort, compare and take parts from. format="mixed" (pandas 2 and later) reads each value on its own, so different formats in one column work.', code: R`dates = pd.to_datetime(orders["order_date"], errors="coerce")
+print(dates.min(), "to", dates.max())
+mixed = pd.Series(["2026-01-05", "1/7/2026", "Jan 9, 2026"])
+print(pd.to_datetime(mixed, format="mixed").dt.strftime("%Y-%m-%d").tolist())` },
+      { title: 'Whole numbers with gaps', text: 'A normal whole-number column can’t hold a missing value, so pandas makes it decimals (3.0). The Int64 type (capital I) keeps whole numbers and allows missing ones (<NA>).', code: R`qty = pd.to_numeric(pd.Series(["3", "", "5"]), errors="coerce")
+print(qty.tolist())
+print(qty.astype("Int64").tolist())` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(pd.to_numeric(pd.Series(["1", "x", "2.5"]), errors="coerce").isna().sum())`, answer: '1', wrong: ['0', '2', 'An error'], explain: 'Only "x" can’t be read; it becomes NaN.' },
+      { q: 'What does this print?', code: R`print(pd.to_datetime("2026-02-30", errors="coerce"))`, answer: 'NaT', wrong: ['2026-03-02 00:00:00', 'An error', 'None'], explain: 'There is no 30 February; with coerce it becomes NaT, “not a time”, the date version of NaN.' },
+      { q: 'What does this print?', code: R`print(pd.to_numeric(pd.Series(["1,000"]), errors="coerce").tolist())`, answer: '[nan]', wrong: ['[1000.0]', '[1.0]', "['1,000']"], explain: 'The comma isn’t part of a number to pandas. Remove it first, as in step 4.' }
+    ],
+    exercise: { task: 'orders is read as text. Turn amount into numbers, then print the total rounded to 2 decimals, and how many non-empty values couldn’t be read.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv", dtype=str, keep_default_na=False)
+`, hint: 'pd.to_numeric(..., errors="coerce"), then round(….sum(), 2). Failed = now empty, but not empty in the file.', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv", dtype=str, keep_default_na=False)
+amount = pd.to_numeric(orders["amount"], errors="coerce")
+print(round(amount.sum(), 2))
+print((amount.isna() & (orders["amount"] != "")).sum())` },
+    own: { text: 'Convert your number and date columns safely, and see how many values didn’t make it.', code: '{READ}\nnum_text = df[{NUM}].astype(str).str.strip()\nnum = pd.to_numeric(num_text.str.replace(r"[$,%]", "", regex=True), errors="coerce")\nprint({NUM}, ":", (num.isna() & df[{NUM}].notna()).sum(), "value(s) aren\'t numbers")\ndates = pd.to_datetime(df[{DATE}], errors="coerce")\nprint({DATE}, ":", (dates.isna() & df[{DATE}].notna()).sum(), "value(s) aren\'t dates")\nprint(dates.min(), "to", dates.max())' },
+    mistakes: ['Converting without counting: errors="coerce" hides bad values unless you compare with the original.', 'astype(float) on a column with "N/A": it stops with an error.', 'Ids as numbers: 00123 becomes 123. Keep codes as text.', 'Day and month swapped: 03/04/2026 reads both ways. Say dayfirst=True when the file is day first.'],
+    done: 'You can turn text into numbers and dates without losing values silently, and say exactly which ones didn’t convert.'
+  });
+
+  L.push({
+    id: 'i10', level: 'intermediate', title: 'Group and aggregate', minutes: 25, files: ['orders.csv'],
+    learn: ['groupby: one row per group, like a pivot table', 'Several results at once with agg and named results', 'count versus size, and why the groups have to be clean first'],
+    why: 'Totals per region, orders per customer, the average per month: this is most reporting. The maths is easy; the mistakes come from groups that should be one but aren’t, and from counting the wrong thing.',
+    steps: [
+      { title: 'One number per group', text: 'groupby("region") splits the rows by region; ["amount"].sum() adds up each group. Look at the result: "East " with a space is a group of its own.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.groupby("region")["amount"].sum())` },
+      { title: 'Clean the groups first', text: 'Groups are only as good as the values. Strip the spaces and make the capitals the same, then group again.', code: R`orders["region"] = orders["region"].str.strip()
+orders["status"] = orders["status"].str.title()
+print(orders.groupby("region")["amount"].sum())
+print(orders.groupby("status").size())` },
+      { title: 'Several results with agg', text: 'agg works out several results per group. Each one reads name=(column, what to do). reset_index() turns the groups back into an ordinary column.', code: R`summary = (orders.groupby("region")
+           .agg(orders=("order_id", "count"),
+                total=("amount", "sum"),
+                average=("amount", "mean"),
+                customers=("customer_id", "nunique"))
+           .reset_index())
+print(summary.round(2))` },
+      { title: 'count or size?', text: 'size counts rows. count counts values that are there, so missing amounts aren’t counted. West has 3 orders but only 2 amounts.', code: R`print(orders.groupby("region").size().to_dict())
+print(orders.groupby("region")["amount"].count().to_dict())` },
+      { title: 'Two columns, sorting and filtering groups', text: 'Group by a list of columns for one row per combination. Sort the result, or keep only some groups: that’s a filter on the summary, not on the rows.', code: R`by_two = orders.groupby(["region", "status"]).size().reset_index(name="orders")
+print(by_two.head(4))
+print(summary.sort_values("total", ascending=False)[["region", "total"]])
+print(summary[summary["orders"] >= 3]["region"].tolist())` }
+    ],
+    quiz: [
+      { q: 'With the spaces stripped, how many regions are there?', code: R`print(orders["region"].nunique())`, answer: '4', wrong: ['5', '3', '10'], explain: 'East, West, North and South; "East " joined East.' },
+      { q: 'What does this print?', code: R`print(orders.groupby("status").size()["Shipped"])`, answer: '5', wrong: ['4', '6', '1'], explain: 'With title() "shipped" became "Shipped", so it counts too.' },
+      { q: 'What does this print?', code: R`print(orders.groupby("region")["amount"].count()["North"])`, answer: '1', wrong: ['2', '0', '640.0'], explain: 'North has 2 orders, but one amount is missing, and count only counts values that are there.' }
+    ],
+    exercise: { task: 'Print the total amount per customer_id, biggest first, and show only the top 2.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+`, hint: 'groupby("customer_id")["amount"].sum(), then .sort_values(ascending=False).head(2).', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+totals = orders.groupby("customer_id")["amount"].sum().sort_values(ascending=False)
+print(totals.head(2))` },
+    own: { text: 'Summarize your own table by your category column: rows, total and average of your number column, biggest first.', code: '{READ}\nsummary = (df.groupby({CAT}, dropna=False)\n           .agg(rows=({CAT}, "size"), total=({NUM}, "sum"), average=({NUM}, "mean"))\n           .sort_values("total", ascending=False))\nprint(summary.head(15))' },
+    mistakes: ['Grouping on values that aren’t clean: "East" and "East " are two groups.', 'count when you meant size, or the other way round.', 'Rows with an empty group value vanish: pandas leaves them out unless you add dropna=False.', 'Summing a number column that was read as text: convert it first.'],
+    done: 'You can summarize any table by one or more columns, with several results at once, and you know what each count means.'
+  });
+
+  L.push({
+    id: 'i11', level: 'intermediate', title: 'Merge two tables', minutes: 30, files: ['orders.csv', 'customers.csv'],
+    learn: ['merge: columns of two tables side by side where a key matches', 'left, inner and outer, and counting what didn’t match', 'The two traps: keys of different types, and keys that repeat'],
+    why: 'Bringing the customer’s tier onto each order, the product name onto each sale: merges are everywhere, and a bad one doesn’t fail. It just leaves blanks or repeats rows, and every total after it is wrong.',
+    steps: [
+      { title: 'A left merge', text: 'how="left" keeps every order and adds the customer columns where customer_id matches. on names the key column, which both tables have.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+merged = orders.merge(customers, on="customer_id", how="left")
+print(merged.shape)
+print(merged[["order_id", "customer_id", "customer_name", "tier"]].head(4))` },
+      { title: 'What didn’t match?', text: 'indicator=True adds a _merge column: both, left_only (only in orders) or right_only. Count it every time. Order 1008 is for customer C09, who isn’t in customers.', code: R`check = orders.merge(customers, on="customer_id", how="left", indicator=True)
+print(check["_merge"].value_counts())
+print(check.loc[check["_merge"] == "left_only", ["order_id", "customer_id"]])` },
+      { title: 'left, inner, outer', text: 'inner keeps only rows that match on both sides; outer keeps everything from both. With one row per customer, a left merge has exactly as many rows as orders.', code: R`for how in ["left", "inner", "outer"]:
+    print(how, len(orders.merge(customers, on="customer_id", how=how)))` },
+      { title: 'Keys must be the same type', text: 'A number 1 and the text "1" are different keys. pandas refuses to merge a number column with a text column. Convert one side so they match.', code: R`a = pd.DataFrame({"id": [1, 2], "x": ["a", "b"]})
+b = pd.DataFrame({"id": ["1", "2"], "y": ["c", "d"]})
+a.merge(b, on="id")`, error: true },
+      { title: 'Convert, then merge', text: 'astype(int) turns the text ids into numbers, and now they match. (Going the other way, astype(str), is safer for codes with leading zeros.)', code: R`b["id"] = b["id"].astype(int)
+print(a.merge(b, on="id"))` },
+      { title: 'A repeated key multiplies rows', text: 'If C01 were in customers twice, each of C01’s orders would come out twice, with no error. validate="many_to_one" makes pandas check there’s one row per key on the right, and stop if not.', code: R`dup = pd.concat([customers, customers[customers["customer_id"] == "C01"]])
+print(len(orders.merge(dup, on="customer_id", how="left")), "rows instead of", len(orders))
+orders.merge(dup, on="customer_id", how="left", validate="many_to_one")`, error: true }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(orders.merge(customers, on="customer_id", how="inner")))`, answer: '9', wrong: ['10', '5', '11'], explain: 'Every order but 1008 has a matching customer.' },
+      { q: 'What does this print?', code: R`print((check["_merge"] == "left_only").sum())`, answer: '1', wrong: ['0', '2', '9'], explain: 'Only order 1008 (customer C09) has no match.' },
+      { q: 'What does this print?', code: R`print(merged["tier"].isna().sum())`, answer: '1', wrong: ['0', '2', '5'], explain: 'The left merge kept order 1008 and left its customer columns empty.' }
+    ],
+    exercise: { task: 'Bring each order’s tier from customers, then print the total amount per tier.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+`, hint: 'merge on "customer_id" with how="left", then groupby("tier")["amount"].sum().', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+merged = orders.merge(customers, on="customer_id", how="left")
+print(merged.groupby("tier")["amount"].sum())` },
+    own: { text: 'Before you merge your table with anything, check its key: its type, and whether any value repeats (a repeated key multiplies rows on the other side).', code: '{READ}\nprint({ID}, "is stored as", df[{ID}].dtype)\nrepeats = df[df.duplicated(subset={ID}, keep=False)]\nprint(len(repeats), "row(s) share an id with another row")\nprint(repeats[{ID}].value_counts().head(10))' },
+    mistakes: ['Not counting what didn’t match: a left merge never fails.', 'A key that repeats on the right: rows multiply and totals grow. Use validate="many_to_one".', 'Keys of different types, or with spaces and different capitals: clean and convert both sides first.', 'Two columns with the same name: pandas adds _x and _y. Use suffixes= to choose better names.'],
+    done: 'You can merge two tables, choose which rows to keep, and prove the merge didn’t lose or repeat rows.'
+  });
+
+  L.push({
+    id: 'i12', level: 'intermediate', title: 'Check referential integrity', minutes: 20, files: ['orders.csv', 'customers.csv'],
+    learn: ['Orphans: rows whose key points at nothing', 'isin and sets for fast lookups', 'Turning a check into a step that stops a load'],
+    why: 'Databases can refuse an order for a customer that doesn’t exist; files and lakes can’t. So you check: every customer_id in orders should be a customer. The ones that aren’t are orphans, and they’re why a report total doesn’t match.',
+    steps: [
+      { title: 'Which keys exist?', text: 'A set holds each value once and answers “is this in it?” very fast. isin asks that for every row at once.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+known = set(customers["customer_id"])
+orphan = ~orders["customer_id"].isin(known)
+print(orphan.sum(), "orphan(s)")
+print(orders.loc[orphan, ["order_id", "customer_id"]])` },
+      { title: 'The same key, written differently', text: 'A key with a space or other capitals looks like an orphan when it isn’t. Clean both sides the same way before comparing.', code: R`ids = pd.Series(["C01", "c01 ", "C02"])
+print(ids.isin(known).tolist())
+print(ids.str.strip().str.upper().isin(known).tolist())` },
+      { title: 'Is the parent key unique?', text: 'Each customer should be in customers once. If not, a merge later repeats rows. is_unique answers in one word.', code: R`print(customers["customer_id"].is_unique)
+print(customers["customer_id"].duplicated().sum(), "repeated id(s)")` },
+      { title: 'Parents nothing points at', text: 'The other direction: customers with no orders. Not an error, but often worth knowing. Here every customer has an order, so the result is empty.', code: R`unused = customers[~customers["customer_id"].isin(orders["customer_id"])]
+print(len(unused), "customer(s) with no orders")` },
+      { title: 'Make it a check that stops', text: 'In a load, an orphan may mean the customers file is late. raise stops the run with a message that says what and how many, so whoever reads the error knows what to do.', code: R`if orphan.any():
+    missing = sorted(orders.loc[orphan, "customer_id"].unique())
+    raise ValueError(f"{orphan.sum()} order(s) point at customers that don't exist: {missing}")`, error: true }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(set(["C01", "C02", "C01"])))`, answer: '2', wrong: ['3', '1', 'An error'], explain: 'A set keeps each value once.' },
+      { q: 'What does this print?', code: R`print(orders["customer_id"].isin(known).sum())`, answer: '9', wrong: ['10', '1', '5'], explain: 'Nine orders point at a known customer; one (C09) doesn’t.' },
+      { q: 'What does this print?', code: R`print("c09" in known)`, answer: 'False', wrong: ['True', 'None', 'An error'], explain: 'C09 isn’t a customer at all, and in any case the capitals don’t match.' }
+    ],
+    exercise: { task: 'Print, as a list, the order_id of every order whose customer isn’t in customers.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+`, hint: 'orders[~orders["customer_id"].isin(customers["customer_id"])], then ["order_id"].tolist().', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+orphans = orders[~orders["customer_id"].isin(customers["customer_id"])]
+print(orphans["order_id"].tolist())` },
+    own: { text: 'Check your own key column the way a parent table should be: unique, never empty, and the same after trimming spaces.', code: '{READ}\nkey = df[{ID}].astype(str).str.strip()\nprint("Unique:", df[{ID}].is_unique)\nprint(df[{ID}].isna().sum(), "row(s) with no id")\nprint(key.duplicated().sum(), "repeated id(s) once spaces are trimmed")' },
+    mistakes: ['Comparing keys with spaces or other capitals: everything looks like an orphan.', 'Forgetting the parent key may repeat.', 'Stopping without saying which keys: put the count and examples in the error.', 'Checking against an old copy of the parent table.'],
+    done: 'You can find rows that point at nothing, check a key is unique, and stop a load with a clear message.'
+  });
+
+  L.push({
+    id: 'i13', level: 'intermediate', title: 'Validate data types', minutes: 30, files: ['orders.csv'],
+    learn: ['Writing down what you expect from each column: a small data contract', 'Checking types, required values and allowed values with one function', 'A report you can read, with examples'],
+    why: 'Files change without warning: a new column, a date in a new format, “TBC” in an amount. Checking against what you expect, every time, catches it on day one instead of in next month’s report.',
+    steps: [
+      { title: 'Write down what you expect', text: 'Dictionaries hold the contract: a type for each column, which ones must have a value, and the values allowed in a column.', code: R`import pandas as pd
+
+EXPECTED = {"order_id": "whole", "customer_id": "text", "order_date": "date",
+            "amount": "decimal", "status": "text", "region": "text"}
+REQUIRED = ["order_id", "customer_id", "order_date", "status"]
+ALLOWED = {"status": ["Shipped", "Open", "Cancelled"]}
+raw = pd.read_csv("orders.csv", dtype=str, keep_default_na=False)
+print(len(EXPECTED), "columns expected,", len(raw.columns), "found")` },
+      { title: 'Missing and extra columns', text: 'Sets make this one line each: what you expected but didn’t get, and what arrived that you didn’t expect.', code: R`print("Missing:", sorted(set(EXPECTED) - set(raw.columns)))
+print("Extra:", sorted(set(raw.columns) - set(EXPECTED)))` },
+      { title: 'One function for every type', text: 'For each value that’s there, can it be read as the type? The function returns the values that can’t.', code: R`def bad_values(s, kind):
+    """The non-empty values of s that can't be read as kind."""
+    s = s.astype(str).str.strip()
+    present = s != ""
+    if kind in ("whole", "decimal"):
+        n = pd.to_numeric(s, errors="coerce")
+        ok = n.notna() & (n % 1 == 0) if kind == "whole" else n.notna()
+    elif kind == "date":
+        ok = pd.to_datetime(s, errors="coerce", format="mixed").notna()
+    else:
+        ok = pd.Series(True, index=s.index)
+    return s[present & ~ok]
+
+for col, kind in EXPECTED.items():
+    bad = bad_values(raw[col], kind)
+    print(f"{col:12} {kind:8} {len(bad)} bad  {bad.tolist()[:3]}")` },
+      { title: 'Required and allowed values', text: 'Required: no empty values. Allowed: only values from the list. "shipped" isn’t allowed, because capitals count.', code: R`for col in REQUIRED:
+    print(col, (raw[col].str.strip() == "").sum(), "empty")
+for col, allowed in ALLOWED.items():
+    wrong = raw.loc[~raw[col].isin(allowed), col]
+    print(col, "not allowed:", wrong.tolist())` },
+      { title: 'One report', text: 'Collect each problem as a dictionary, then make a DataFrame of them: a report you can print, save or email.', code: R`problems = []
+for col, kind in EXPECTED.items():
+    bad = bad_values(raw[col], kind)
+    if len(bad):
+        problems.append({"column": col, "problem": "not " + kind, "rows": len(bad), "examples": bad.tolist()[:3]})
+for col, allowed in ALLOWED.items():
+    wrong = raw.loc[~raw[col].isin(allowed), col]
+    if len(wrong):
+        problems.append({"column": col, "problem": "not allowed", "rows": len(wrong), "examples": wrong.tolist()[:3]})
+report = pd.DataFrame(problems)
+print(report.to_string(index=False))` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(bad_values(pd.Series(["1", "2.5", "x", ""]), "whole")))`, answer: '2', wrong: ['1', '3', '0'], explain: '"2.5" isn’t whole and "x" isn’t a number; the empty value isn’t checked.' },
+      { q: 'What does this print?', code: R`print(sorted({"a", "b"} - {"b", "c"}))`, answer: "['a']", wrong: ["['c']", "['a', 'c']", "['b']"], explain: 'The values in the first set that aren’t in the second.' },
+      { q: 'What does this print?', code: R`print(len(report))`, answer: '2', wrong: ['1', '3', '6'], explain: 'Two problems: amount has "N/A", and status has "shipped".' }
+    ],
+    exercise: { task: 'Count how many of these values aren’t dates (empty values don’t count) and print the number.', start: R`import pandas as pd
+
+dates = pd.Series(["2026-01-05", "2026-13-01", "", "soon", "1/7/2026"])
+`, hint: 'Strip, keep the non-empty ones, then pd.to_datetime(..., errors="coerce", format="mixed") and count the NaT.', solution: R`import pandas as pd
+
+dates = pd.Series(["2026-01-05", "2026-13-01", "", "soon", "1/7/2026"])
+present = dates[dates.str.strip() != ""]
+parsed = pd.to_datetime(present, errors="coerce", format="mixed")
+print(parsed.isna().sum())` },
+    own: { text: 'Check three of your columns against what they should be. Add the rest of your columns to EXPECTED as you go.', code: 'import pandas as pd\n\n{READ_RAW}\n\ndef bad_values(s, kind):\n    s = s.astype(str).str.strip()\n    present = s != ""\n    if kind in ("whole", "decimal"):\n        n = pd.to_numeric(s.str.replace(r"[$,%]", "", regex=True), errors="coerce")\n        ok = n.notna() & (n % 1 == 0) if kind == "whole" else n.notna()\n    elif kind == "date":\n        ok = pd.to_datetime(s, errors="coerce").notna()\n    else:\n        ok = pd.Series(True, index=s.index)\n    return s[present & ~ok]\n\nEXPECTED = {{ID}: "text", {NUM}: "decimal", {DATE}: "date"}\nfor col, kind in EXPECTED.items():\n    bad = bad_values(raw[col], kind)\n    print(col, kind, len(bad), "bad", bad.tolist()[:3])' },
+    mistakes: ['Checking only the first rows: problems hide further down.', 'Treating an empty value as a type error: check required separately.', 'A report with counts but no examples: you can’t fix what you can’t see.', 'Writing the expectations inside the code: keep them in one dictionary at the top.'],
+    done: 'You can write down what a file should look like and check every column against it, with a report that shows what’s wrong.'
+  });
+
+  L.push({
+    id: 'i14', level: 'intermediate', title: 'Every file in a folder', minutes: 25, files: ['orders.csv'],
+    learn: ['Listing files with pathlib and a pattern (glob)', 'A loop that reads each file and stacks them into one table, with the file name', 'Skipping a file that doesn’t fit, and saying so'],
+    why: 'Data often arrives as a file a day, a month or a region. Loading them is a loop over files, not over rows. The important parts are knowing which file each row came from, and not letting one bad file spoil the rest.',
+    steps: [
+      { title: 'Make a practice folder', text: 'This splits orders.csv into one file per region in a folder called exports, plus a file that isn’t data. It empties the folder first, so you can run it again.', code: R`import pandas as pd
+from pathlib import Path
+
+orders = pd.read_csv("orders.csv")
+folder = Path("exports")
+folder.mkdir(exist_ok=True)
+for old in folder.glob("*"):
+    old.unlink()
+for region, part in orders.groupby(orders["region"].str.strip()):
+    part.to_csv(folder / f"orders_{region.lower()}.csv", index=False)
+(folder / "readme.txt").write_text("not data")
+print(sorted(p.name for p in folder.iterdir()))` },
+      { title: 'List the files you want', text: 'glob finds the files matching a pattern: * stands for anything. sorted() gives the same order every time.', code: R`files = sorted(folder.glob("orders_*.csv"))
+print([f.name for f in files])` },
+      { title: 'Read each one and stack them', text: 'Read every file into a list, add the file name as a column, then concat puts them one under the other. ignore_index=True numbers the rows again from 0.', code: R`parts = []
+for f in files:
+    df = pd.read_csv(f)
+    df["source_file"] = f.name
+    parts.append(df)
+    print(f.name, len(df), "row(s)")
+combined = pd.concat(parts, ignore_index=True)
+print(combined.shape)` },
+      { title: 'Check nothing was lost', text: 'The rows in all the files should add up to the rows in the result. Rows per file shows where each one came from.', code: R`print(sum(len(p) for p in parts) == len(combined))
+print(combined["source_file"].value_counts().sort_index())` },
+      { title: 'A file that doesn’t fit', text: 'One file with other columns would put blanks everywhere. Check each file’s columns, skip the ones that don’t match, and list what you skipped.', code: R`(folder / "orders_broken.csv").write_text("id,total\n1,5\n")
+expected = list(orders.columns)
+parts, skipped = [], []
+for f in sorted(folder.glob("orders_*.csv")):
+    df = pd.read_csv(f)
+    if list(df.columns) != expected:
+        skipped.append(f.name)
+        continue
+    parts.append(df.assign(source_file=f.name))
+print("Skipped:", skipped)
+print(len(pd.concat(parts, ignore_index=True)), "rows")` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(list(Path("exports").glob("*.csv"))))`, answer: '5', wrong: ['4', '6', '1'], explain: 'Four region files and the broken one; readme.txt doesn’t end in .csv.' },
+      { q: 'What does this print?', code: R`print(Path("exports/orders_east.csv").stem)`, answer: 'orders_east', wrong: ['orders_east.csv', 'exports', '.csv'], explain: 'stem is the file name without its extension; name keeps it, suffix is just .csv.' },
+      { q: 'What does this print?', code: R`print(len(pd.concat([pd.DataFrame({"a": [1]}), pd.DataFrame({"a": [2, 3]})])))`, answer: '3', wrong: ['2', '1', '5'], explain: 'concat stacks the rows: 1 + 2.' }
+    ],
+    exercise: { task: 'Using the files in exports, find the file with the most rows (skip files whose columns don’t match orders.csv) and print its name and row count.', start: R`import pandas as pd
+from pathlib import Path
+
+expected = list(pd.read_csv("orders.csv").columns)
+`, hint: 'Loop over sorted(Path("exports").glob("orders_*.csv")), skip when list(df.columns) != expected, and keep the name and count of the biggest so far.', solution: R`import pandas as pd
+from pathlib import Path
+
+expected = list(pd.read_csv("orders.csv").columns)
+best, most = None, -1
+for f in sorted(Path("exports").glob("orders_*.csv")):
+    df = pd.read_csv(f)
+    if list(df.columns) != expected:
+        continue
+    if len(df) > most:
+        best, most = f.name, len(df)
+print(best, most)` },
+    own: { text: 'List the files next to yours that have the same extension: the start of a loop that loads them all.', code: 'from pathlib import Path\n\nfile = Path({PATH})\nfiles = sorted(file.parent.glob("*" + file.suffix))\nprint(len(files), "file(s) like yours in", file.parent.resolve())\nfor f in files[:10]:\n    print(" ", f.name)' },
+    mistakes: ['Not adding the file name: when a number looks wrong, you can’t tell which file it came from.', 'Trusting every file has the same columns.', 'Reading files in whatever order the folder gives: sort them.', 'Looping over rows instead of files: one file at a time is enough.'],
+    done: 'You can load a whole folder of files into one table, know where each row came from, and set aside the files that don’t fit.'
+  });
+
+  L.push({
+    id: 'i15', level: 'intermediate', title: 'Errors and logging', minutes: 25, files: ['orders.csv'],
+    learn: ['try / except: handle an error you expect, and only that one', 'raise: stop with a message that says what to fix', 'logging: a record of what a run did, instead of scattered prints'],
+    why: 'Code that runs every night needs to say what it did and fail clearly when it can’t. Catching every error and carrying on hides problems; a log with counts makes them easy to find the next morning.',
+    steps: [
+      { title: 'try / except', text: 'Python runs the try part; if that kind of error happens, it runs the except part instead of stopping. Here a value that isn’t a number becomes None.', code: R`import pandas as pd
+
+def to_amount(text):
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+print([to_amount(x) for x in ["250.00", "N/A", "", "80.5"]])` },
+      { title: 'Catch only what you expect', text: 'Name the error you’re ready for. A bare except catches everything, including your own typos, and hides them. If you must catch more, at least print what it was.', code: R`for value in ["12", "x", None]:
+    try:
+        print(int(value))
+    except ValueError as e:
+        print("Not a number:", e)
+    except TypeError as e:
+        print("Not text at all:", type(e).__name__)` },
+      { title: 'raise a clear error', text: 'When something is wrong that the code can’t fix, stop, and say what and how to fix it. The message is for the person reading it at 7am.', code: R`def check_columns(df, needed):
+    missing = [c for c in needed if c not in df.columns]
+    if missing:
+        raise ValueError(f"Missing column(s): {missing}. The file has: {list(df.columns)}")
+
+orders = pd.read_csv("orders.csv")
+check_columns(orders, ["order_id", "amount"])
+print("Columns ok")
+check_columns(orders, ["order_id", "net_amount"])`, error: true },
+      { title: 'Logging instead of print', text: 'A logger labels each line (INFO, WARNING, ERROR) and can write to a file later without changing your code. stream=sys.stdout shows it like a print; force=True lets you set it up again in a notebook.', code: R`import logging, sys
+
+logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(levelname)s %(message)s", force=True)
+log = logging.getLogger("orders_load")
+log.info("Reading %s", "orders.csv")
+orders = pd.read_csv("orders.csv")
+log.info("Read %d rows", len(orders))
+missing = orders["amount"].isna().sum()
+if missing:
+    log.warning("%d order(s) have no amount", missing)
+log.debug("You won't see this: the level is INFO")` },
+      { title: 'Log, then fail', text: 'Put the two together: log what happened, and let the error stop the run (raise on its own re-raises it). The log line says where; the error says what.', code: R`def load(path):
+    try:
+        df = pd.read_csv(path)
+    except FileNotFoundError:
+        log.error("File not found: %s", path)
+        raise
+    log.info("Loaded %s: %d rows", path, len(df))
+    return df
+
+load("orders.csv")
+load("missing.csv")`, error: true }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`try:
+    int("5")
+except ValueError:
+    print("bad")
+else:
+    print("good")`, answer: 'good', wrong: ['bad', '5', 'bad\ngood'], explain: 'No error happened, so else runs.' },
+      { q: 'What does this print?', code: R`try:
+    [1, 2][5]
+except IndexError:
+    print("no such position")`, answer: 'no such position', wrong: ['2', 'None', 'An error'], explain: 'Position 5 doesn’t exist in a list of two, which is an IndexError.' },
+      { q: 'What does this print?', code: R`print(to_amount("1e3"))`, answer: '1000.0', wrong: ['None', '1e3', 'An error'], explain: '1e3 is how Python writes 1 × 10³, so float reads it. That’s worth knowing when an “id” turns into a number.' }
+    ],
+    exercise: { task: 'Count how many of these values can’t be turned into a number with float(), using try / except, and print the count.', start: R`values = ["12", "x", "3.5", "", "N/A"]
+`, hint: 'Start a counter at 0. In a loop, try float(v); in except ValueError, add 1.', solution: R`values = ["12", "x", "3.5", "", "N/A"]
+failed = 0
+for v in values:
+    try:
+        float(v)
+    except ValueError:
+        failed += 1
+print(failed)` },
+    own: { text: 'Read your file inside try / except with a log: what it read, and a warning for each column with missing values.', code: 'import logging, sys\nimport pandas as pd\n\nlogging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(levelname)s %(message)s", force=True)\nlog = logging.getLogger("my_load")\ntry:\n    {READ_LINE}\nexcept FileNotFoundError:\n    log.error("Can\'t find the file: check the path in lesson 1")\n    raise\nlog.info("Read %d rows and %d columns", *df.shape)\nfor col in df.columns:\n    n = df[col].isna().sum()\n    if n:\n        log.warning("%s: %d missing", col, n)' },
+    mistakes: ['except: with nothing after it: it hides every error, including bugs.', 'Catching an error and carrying on as if nothing happened: at least log it, usually stop.', 'Error messages without detail: name the file, the column and the values.', 'In real jobs, leaving the time out of the log format: add %(asctime)s.'],
+    done: 'You can handle the errors you expect, stop clearly on the ones you can’t fix, and keep a log of what a run did.'
+  });
+
+  L.push({
+    id: 'i16', level: 'intermediate', title: 'Keep the latest row per key', minutes: 20, files: ['orders.csv'],
+    learn: ['Sort, then drop_duplicates(keep="last"): the latest row per key', 'Breaking ties so the result is the same every run', 'Why groupby().last() isn’t the same thing'],
+    why: 'Files often hold several versions of the same thing: a customer updated twice, an order changed. Most reports want the latest one. Getting it wrong means old values in the report, or a different answer each run.',
+    steps: [
+      { title: 'Several rows per key', text: 'Some customers have several orders. Count them first so you know what to expect: the result should have one row per customer.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.groupby("customer_id").size().to_dict())
+print(orders["customer_id"].nunique(), "customers")` },
+      { title: 'Sort, then keep the last', text: 'Sort by date so the latest is last, then drop_duplicates keeps one row per customer_id: the last. The dates are written year-month-day, so sorting them as text works; convert other formats to dates first.', code: R`latest = (orders.sort_values("order_date")
+          .drop_duplicates(subset="customer_id", keep="last"))
+print(latest[["customer_id", "order_id", "order_date"]].sort_values("customer_id").to_string(index=False))` },
+      { title: 'Break ties', text: 'If two rows have the same date, which one is last depends on chance. Sort by a second column too, so the answer is the same every run.', code: R`latest = (orders.sort_values(["order_date", "order_id"])
+          .drop_duplicates(subset="customer_id", keep="last"))
+print(len(latest), "rows")
+print(latest["customer_id"].is_unique)` },
+      { title: 'With real dates', text: 'idxmax gives the row label of the biggest value in each group; loc then picks those rows. It needs real dates, not text.', code: R`orders["order_date"] = pd.to_datetime(orders["order_date"])
+rows = orders.groupby("customer_id")["order_date"].idxmax()
+print(orders.loc[rows, "order_id"].tolist())` },
+      { title: 'last() isn’t the latest row', text: 'groupby().last() takes the last value that’s there in each column separately, skipping missing ones. For C02 the latest order (1006) has no amount, so last() quietly takes the amount from an older order.', code: R`row = latest.set_index("customer_id").loc["C02"]
+print(row["order_id"], row["amount"])
+print(orders.sort_values("order_date").groupby("customer_id")["amount"].last()["C02"])` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(latest))`, answer: '6', wrong: ['5', '10', '3'], explain: 'One row per customer, and orders has six different customer_ids (C09 too).' },
+      { q: 'What does this print?', code: R`print(latest.set_index("customer_id").loc["C01", "order_id"])`, answer: '1010', wrong: ['1001', '1003', '1008'], explain: 'C01’s orders are 1001, 1003 and 1010; 1010 is the latest.' },
+      { q: 'What does this print?', code: R`print(len(orders.drop_duplicates(subset="customer_id", keep=False)))`, answer: '3', wrong: ['6', '0', '4'], explain: 'keep=False drops every row whose customer appears more than once, leaving the customers with exactly one order: C04, C05 and C09.' }
+    ],
+    exercise: { task: 'Print, as a sorted list, the order_id of each customer’s earliest order.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+`, hint: 'Sort by order_date, then drop_duplicates on customer_id with keep="first". sorted(…["order_id"].tolist()).', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+first = orders.sort_values(["order_date", "order_id"]).drop_duplicates(subset="customer_id", keep="first")
+print(sorted(first["order_id"].tolist()))` },
+    own: { text: 'Keep the latest row per id in your table, by your date column.', code: '{READ}\nwhen = pd.to_datetime(df[{DATE}], errors="coerce")\nlatest = (df.assign(_when=when)\n          .sort_values("_when", na_position="first")\n          .drop_duplicates(subset={ID}, keep="last")\n          .drop(columns="_when"))\nprint(len(df), "rows ->", len(latest), "rows, one per", {ID})' },
+    mistakes: ['Sorting dates stored as text in a month-first format: 12/1 sorts after 2/1. Convert to dates first.', 'Not breaking ties: the result can change from run to run.', 'Using groupby().last() and expecting a whole row: it mixes values from different rows.', 'Forgetting to check the result has one row per key.'],
+    done: 'You can keep one row per key, the latest, and get the same answer every time.'
+  });
+
   /* the rest of the course, shown as coming next */
   L.soon = [
-    ['intermediate', 'Converting types safely'], ['intermediate', 'Group and aggregate'], ['intermediate', 'Merge two tables'], ['intermediate', 'Check referential integrity'],
-    ['intermediate', 'Validate data types'], ['intermediate', 'Every file in a folder'], ['intermediate', 'Errors and logging'], ['intermediate', 'Keep the latest row per key'],
     ['advanced', 'Window functions'], ['advanced', 'PySpark: how it differs from pandas'], ['advanced', 'Incremental loads with a watermark'], ['advanced', 'Upsert into Delta with MERGE'],
     ['advanced', 'One job for a list of tables'], ['advanced', 'APIs: paging and retries'], ['advanced', 'Reusable code with tests'], ['advanced', 'Speed: columns, not rows; big files in chunks']
   ];
@@ -1211,10 +1645,282 @@ print(missing_open["order_id"].tolist())` },
    "exercise": {
     "out": "[1004]"
    }
+  },
+  "i9": {
+   "steps": [
+    {
+     "out": "['250.00', '80.50', '1200.00', 'N/A', '45.00', '', '310.25', '99.99', '640.00', '15.00']"
+    },
+    {
+     "out": "ValueError: Unable to parse string \"N/A\" at position 3"
+    },
+    {
+     "out": "2640.74\n1 value(s) couldn't be read: ['N/A']"
+    },
+    {
+     "out": "['1250.50', '80', '-15.00', '12']\n[1250.5, 80.0, -15.0, 12.0]"
+    },
+    {
+     "out": "2026-01-05 00:00:00 to 2026-01-25 00:00:00\n['2026-01-05', '2026-01-07', '2026-01-09']"
+    },
+    {
+     "out": "[3.0, nan, 5.0]\n[3, <NA>, 5]"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "1"
+    },
+    {
+     "out": "NaT"
+    },
+    {
+     "out": "[nan]"
+    }
+   ],
+   "exercise": {
+    "out": "2640.74\n1"
+   }
+  },
+  "i10": {
+   "steps": [
+    {
+     "out": "region\nEast     1465.00\nEast      310.25\nNorth     640.00\nSouth      99.99\nWest      125.50\nName: amount, dtype: float64"
+    },
+    {
+     "out": "region\nEast     1775.25\nNorth     640.00\nSouth      99.99\nWest      125.50\nName: amount, dtype: float64\nstatus\nCancelled    1\nOpen         4\nShipped      5\ndtype: int64"
+    },
+    {
+     "out": "  region  orders    total  average  customers\n0   East       4  1775.25   443.81          2\n1  North       2   640.00   640.00          1\n2  South       1    99.99    99.99          1\n3   West       3   125.50    62.75          2"
+    },
+    {
+     "out": "{'East': 4, 'North': 2, 'South': 1, 'West': 3}\n{'East': 4, 'North': 1, 'South': 1, 'West': 2}"
+    },
+    {
+     "out": "  region   status  orders\n0   East     Open       1\n1   East  Shipped       3\n2  North     Open       1\n3  North  Shipped       1\n  region    total\n0   East  1775.25\n1  North   640.00\n3   West   125.50\n2  South    99.99\n['East', 'West']"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "4"
+    },
+    {
+     "out": "5"
+    },
+    {
+     "out": "1"
+    }
+   ],
+   "exercise": {
+    "out": "customer_id\nC01    1465.0\nC03     640.0\nName: amount, dtype: float64"
+   }
+  },
+  "i11": {
+   "steps": [
+    {
+     "out": "(10, 9)\n   order_id customer_id customer_name    tier\n0      1001         C01     Acme Corp    Gold\n1      1002         C02     Birch Ltd  Silver\n2      1003         C01     Acme Corp    Gold\n3      1004         C03     Cedar Inc    Gold"
+    },
+    {
+     "out": "_merge\nboth          9\nleft_only     1\nright_only    0\nName: count, dtype: int64\n   order_id customer_id\n7      1008         C09"
+    },
+    {
+     "out": "left 10\ninner 9\nouter 10"
+    },
+    {
+     "out": "ValueError: You are trying to merge on int64 and object columns for key 'id'. If you wish to proceed you should use pd.concat",
+     "out3": "ValueError: You are trying to merge on int64 and str columns for key 'id'. If you wish to proceed you should use pd.concat"
+    },
+    {
+     "out": "   id  x  y\n0   1  a  c\n1   2  b  d"
+    },
+    {
+     "out": "13 rows instead of 10\npandas.errors.MergeError: Merge keys are not unique in right dataset; not a many-to-one merge",
+     "out3": "13 rows instead of 10\npandas.errors.MergeError: Merge keys are not unique in right dataset; not a many-to-one merge\n\nDuplicates in right:\n customer_id\n        C01 ..."
+    }
+   ],
+   "quiz": [
+    {
+     "out": "9"
+    },
+    {
+     "out": "1"
+    },
+    {
+     "out": "1"
+    }
+   ],
+   "exercise": {
+    "out": "tier\nBronze      45.00\nGold      2105.00\nSilver     390.75\nName: amount, dtype: float64"
+   }
+  },
+  "i12": {
+   "steps": [
+    {
+     "out": "1 orphan(s)\n   order_id customer_id\n7      1008         C09"
+    },
+    {
+     "out": "[True, False, True]\n[True, True, True]"
+    },
+    {
+     "out": "True\n0 repeated id(s)"
+    },
+    {
+     "out": "0 customer(s) with no orders"
+    },
+    {
+     "out": "ValueError: 1 order(s) point at customers that don't exist: ['C09']"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "2"
+    },
+    {
+     "out": "9"
+    },
+    {
+     "out": "False"
+    }
+   ],
+   "exercise": {
+    "out": "[1008]"
+   }
+  },
+  "i13": {
+   "steps": [
+    {
+     "out": "6 columns expected, 6 found"
+    },
+    {
+     "out": "Missing: []\nExtra: []"
+    },
+    {
+     "out": "order_id     whole    0 bad  []\ncustomer_id  text     0 bad  []\norder_date   date     0 bad  []\namount       decimal  1 bad  ['N/A']\nstatus       text     0 bad  []\nregion       text     0 bad  []"
+    },
+    {
+     "out": "order_id 0 empty\ncustomer_id 0 empty\norder_date 0 empty\nstatus 0 empty\nstatus not allowed: ['shipped']"
+    },
+    {
+     "out": "column     problem  rows  examples\namount not decimal     1     [N/A]\nstatus not allowed     1 [shipped]"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "2"
+    },
+    {
+     "out": "['a']"
+    },
+    {
+     "out": "2"
+    }
+   ],
+   "exercise": {
+    "out": "2"
+   }
+  },
+  "i14": {
+   "steps": [
+    {
+     "out": "['orders_east.csv', 'orders_north.csv', 'orders_south.csv', 'orders_west.csv', 'readme.txt']"
+    },
+    {
+     "out": "['orders_east.csv', 'orders_north.csv', 'orders_south.csv', 'orders_west.csv']"
+    },
+    {
+     "out": "orders_east.csv 4 row(s)\norders_north.csv 2 row(s)\norders_south.csv 1 row(s)\norders_west.csv 3 row(s)\n(10, 7)"
+    },
+    {
+     "out": "True\nsource_file\norders_east.csv     4\norders_north.csv    2\norders_south.csv    1\norders_west.csv     3\nName: count, dtype: int64"
+    },
+    {
+     "out": "Skipped: ['orders_broken.csv']\n10 rows"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "5"
+    },
+    {
+     "out": "orders_east"
+    },
+    {
+     "out": "3"
+    }
+   ],
+   "exercise": {
+    "out": "orders_east.csv 4"
+   }
+  },
+  "i15": {
+   "steps": [
+    {
+     "out": "[250.0, None, None, 80.5]"
+    },
+    {
+     "out": "12\nNot a number: invalid literal for int() with base 10: 'x'\nNot text at all: TypeError"
+    },
+    {
+     "out": "Columns ok\nValueError: Missing column(s): ['net_amount']. The file has: ['order_id', 'customer_id', 'order_date', 'amount', 'status', 'region']"
+    },
+    {
+     "out": "INFO Reading orders.csv\nINFO Read 10 rows\nWARNING 2 order(s) have no amount"
+    },
+    {
+     "out": "INFO Loaded orders.csv: 10 rows\nERROR File not found: missing.csv\nFileNotFoundError: [Errno 2] No such file or directory: 'missing.csv'"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "good"
+    },
+    {
+     "out": "no such position"
+    },
+    {
+     "out": "1000.0"
+    }
+   ],
+   "exercise": {
+    "out": "3"
+   }
+  },
+  "i16": {
+   "steps": [
+    {
+     "out": "{'C01': 3, 'C02': 2, 'C03': 2, 'C04': 1, 'C05': 1, 'C09': 1}\n6 customers"
+    },
+    {
+     "out": "customer_id  order_id order_date\n        C01      1010 2026-01-25\n        C02      1006 2026-01-15\n        C03      1009 2026-01-22\n        C04      1005 2026-01-12\n        C05      1007 2026-01-18\n        C09      1008 2026-01-20"
+    },
+    {
+     "out": "6 rows\nTrue"
+    },
+    {
+     "out": "[1010, 1006, 1009, 1005, 1007, 1008]"
+    },
+    {
+     "out": "1006 nan\n80.5"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "6"
+    },
+    {
+     "out": "1010"
+    },
+    {
+     "out": "3"
+    }
+   ],
+   "exercise": {
+    "out": "[1001, 1002, 1004, 1005, 1007, 1008]"
+   }
   }
  },
  "files": {
-  "orders.xlsx": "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"
+  "orders.xlsx": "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"
  }
 }; if (typeof module !== "undefined") module.exports = root.LP_OUT; })(typeof window !== "undefined" ? window : globalThis);
 
@@ -1250,12 +1956,12 @@ print(missing_open["order_id"].tolist())` },
   const pathLit = p => { const t = String(p || '').trim().replace(/^["']|["']$/g, '').replace(/[\\/]+$/, ''); return t ? (/["\n]/.test(t) ? pyStr(t) : 'r"' + t + '"') : '"' + (mine.kind === 'excel' ? 'your_file.xlsx' : mine.kind === 'parquet' ? 'your_file.parquet' : 'your_file.csv') + '"'; };
   function readLine(name, raw) {
     const h = Number(mine.header) > 1 ? ', header=' + (Number(mine.header) - 1) : '', P = pathLit(mine.path);
-    if (mine.kind === 'parquet') return raw ? name + ' = df.astype("string").fillna("")   # Parquet keeps real empties: no words to look for' : name + ' = pd.read_parquet(' + P + ')';
+    if (mine.kind === 'parquet') return name + ' = pd.read_parquet(' + P + ')' + (raw ? '.astype("string").fillna("")   # Parquet keeps real empties: no words to look for' : '');
     if (mine.kind === 'excel') return name + ' = pd.read_excel(' + P + (mine.sheet.trim() ? ', sheet_name=' + pyStr(mine.sheet.trim()) : '') + h + (raw ? ', keep_default_na=False' : '') + ')';
     return name + ' = pd.read_csv(' + P + (mine.sep && mine.sep !== ',' ? ', sep=' + (mine.sep === '\\t' ? '"\\t"' : pyStr(mine.sep)) : '') + h + (mine.encoding ? ', encoding=' + pyStr(mine.encoding) : '') + (raw ? ', keep_default_na=False' : '') + ')';
   }
   const colTok = k => (mine.roles[k] ? pyStr(mine.roles[k]) : '"your_' + { id: 'id', cat: 'category', num: 'number', date: 'date' }[k] + '_column"');
-  const ownCode = tpl => tpl.replace('{READ}', 'import pandas as pd\n\n' + readLine('df')).replace('{READ_RAW}', readLine('raw', true)).replace(/\{ID\}/g, colTok('id')).replace(/\{CAT\}/g, colTok('cat')).replace(/\{NUM\}/g, colTok('num')).replace(/\{DATE\}/g, colTok('date'));
+  const ownCode = tpl => tpl.replace('{READ_LINE}', readLine('df')).replace(/\{PATH\}/g, pathLit(mine.path)).replace('{READ}', 'import pandas as pd\n\n' + readLine('df')).replace('{READ_RAW}', readLine('raw', true)).replace(/\{ID\}/g, colTok('id')).replace(/\{CAT\}/g, colTok('cat')).replace(/\{NUM\}/g, colTok('num')).replace(/\{DATE\}/g, colTok('date'));
   function minePanel() {
     const cols = headCols(), opt = (v, list) => list.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
     return '<section class="card mine" id="minePanel" aria-labelledby="h-mine"><h2 id="h-mine">Your data</h2><p>Tell the page about one of your own files. It writes the code that reads it, and every lesson gets a “Try it on your data” part that uses it. Only the path and column names are kept, in this browser; your data never leaves your computer.</p>'

@@ -437,10 +437,444 @@ print(missing_open["order_id"].tolist())` },
     done: 'You can find missing values, see what the file really held, and choose how to treat them.'
   });
 
+  L.push({
+    id: 'i9', level: 'intermediate', title: 'Converting types safely', minutes: 25, files: ['orders.csv'],
+    learn: ['Reading everything as text first, so nothing is changed behind your back', 'to_numeric and to_datetime with errors="coerce", and counting what didn’t convert', 'Numbers written with $ , % or brackets; whole numbers with gaps (Int64)'],
+    why: 'Converting is where data quietly goes missing. A conversion that stops at the first bad value is annoying; one that turns bad values into blanks without telling you is worse. The safe way converts everything it can and counts the rest.',
+    steps: [
+      { title: 'Read everything as text', text: 'dtype=str keeps every value exactly as it was in the file, and keep_default_na=False stops pandas turning “N/A” into a blank. Now you decide what each column becomes.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv", dtype=str, keep_default_na=False)
+print(orders["amount"].tolist())` },
+      { title: 'Converting can stop at the first bad value', text: 'to_numeric on its own stops with an error at the first value that isn’t a number, here the "N/A".', code: R`pd.to_numeric(orders["amount"])`, error: true },
+      { title: 'Convert what you can, count the rest', text: 'errors="coerce" makes a value it can’t read empty (NaN) instead of stopping. Then compare with the original: a value that was there but is now empty didn’t convert. That count is the important part.', code: R`amount = pd.to_numeric(orders["amount"], errors="coerce")
+failed = amount.isna() & (orders["amount"].str.strip() != "")
+print(amount.sum())
+print(failed.sum(), "value(s) couldn't be read:", orders.loc[failed, "amount"].tolist())` },
+      { title: 'Numbers with symbols', text: 'Remove what isn’t part of the number first. replace with regex=True uses a pattern: [$,%] means “any of these characters”, and the second line turns (15.00) into -15.00, the accounting way of writing a negative.', code: R`prices = pd.Series(["$1,250.50", "80", "(15.00)", "12%"])
+clean = prices.str.replace(r"[$,%]", "", regex=True).str.replace(r"^\((.*)\)$", r"-\1", regex=True)
+print(clean.tolist())
+print(pd.to_numeric(clean, errors="coerce").tolist())` },
+      { title: 'Dates', text: 'to_datetime turns text into dates you can sort, compare and take parts from. format="mixed" (pandas 2 and later) reads each value on its own, so different formats in one column work.', code: R`dates = pd.to_datetime(orders["order_date"], errors="coerce")
+print(dates.min(), "to", dates.max())
+mixed = pd.Series(["2026-01-05", "1/7/2026", "Jan 9, 2026"])
+print(pd.to_datetime(mixed, format="mixed").dt.strftime("%Y-%m-%d").tolist())` },
+      { title: 'Whole numbers with gaps', text: 'A normal whole-number column can’t hold a missing value, so pandas makes it decimals (3.0). The Int64 type (capital I) keeps whole numbers and allows missing ones (<NA>).', code: R`qty = pd.to_numeric(pd.Series(["3", "", "5"]), errors="coerce")
+print(qty.tolist())
+print(qty.astype("Int64").tolist())` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(pd.to_numeric(pd.Series(["1", "x", "2.5"]), errors="coerce").isna().sum())`, answer: '1', wrong: ['0', '2', 'An error'], explain: 'Only "x" can’t be read; it becomes NaN.' },
+      { q: 'What does this print?', code: R`print(pd.to_datetime("2026-02-30", errors="coerce"))`, answer: 'NaT', wrong: ['2026-03-02 00:00:00', 'An error', 'None'], explain: 'There is no 30 February; with coerce it becomes NaT, “not a time”, the date version of NaN.' },
+      { q: 'What does this print?', code: R`print(pd.to_numeric(pd.Series(["1,000"]), errors="coerce").tolist())`, answer: '[nan]', wrong: ['[1000.0]', '[1.0]', "['1,000']"], explain: 'The comma isn’t part of a number to pandas. Remove it first, as in step 4.' }
+    ],
+    exercise: { task: 'orders is read as text. Turn amount into numbers, then print the total rounded to 2 decimals, and how many non-empty values couldn’t be read.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv", dtype=str, keep_default_na=False)
+`, hint: 'pd.to_numeric(..., errors="coerce"), then round(….sum(), 2). Failed = now empty, but not empty in the file.', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv", dtype=str, keep_default_na=False)
+amount = pd.to_numeric(orders["amount"], errors="coerce")
+print(round(amount.sum(), 2))
+print((amount.isna() & (orders["amount"] != "")).sum())` },
+    own: { text: 'Convert your number and date columns safely, and see how many values didn’t make it.', code: '{READ}\nnum_text = df[{NUM}].astype(str).str.strip()\nnum = pd.to_numeric(num_text.str.replace(r"[$,%]", "", regex=True), errors="coerce")\nprint({NUM}, ":", (num.isna() & df[{NUM}].notna()).sum(), "value(s) aren\'t numbers")\ndates = pd.to_datetime(df[{DATE}], errors="coerce")\nprint({DATE}, ":", (dates.isna() & df[{DATE}].notna()).sum(), "value(s) aren\'t dates")\nprint(dates.min(), "to", dates.max())' },
+    mistakes: ['Converting without counting: errors="coerce" hides bad values unless you compare with the original.', 'astype(float) on a column with "N/A": it stops with an error.', 'Ids as numbers: 00123 becomes 123. Keep codes as text.', 'Day and month swapped: 03/04/2026 reads both ways. Say dayfirst=True when the file is day first.'],
+    done: 'You can turn text into numbers and dates without losing values silently, and say exactly which ones didn’t convert.'
+  });
+
+  L.push({
+    id: 'i10', level: 'intermediate', title: 'Group and aggregate', minutes: 25, files: ['orders.csv'],
+    learn: ['groupby: one row per group, like a pivot table', 'Several results at once with agg and named results', 'count versus size, and why the groups have to be clean first'],
+    why: 'Totals per region, orders per customer, the average per month: this is most reporting. The maths is easy; the mistakes come from groups that should be one but aren’t, and from counting the wrong thing.',
+    steps: [
+      { title: 'One number per group', text: 'groupby("region") splits the rows by region; ["amount"].sum() adds up each group. Look at the result: "East " with a space is a group of its own.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.groupby("region")["amount"].sum())` },
+      { title: 'Clean the groups first', text: 'Groups are only as good as the values. Strip the spaces and make the capitals the same, then group again.', code: R`orders["region"] = orders["region"].str.strip()
+orders["status"] = orders["status"].str.title()
+print(orders.groupby("region")["amount"].sum())
+print(orders.groupby("status").size())` },
+      { title: 'Several results with agg', text: 'agg works out several results per group. Each one reads name=(column, what to do). reset_index() turns the groups back into an ordinary column.', code: R`summary = (orders.groupby("region")
+           .agg(orders=("order_id", "count"),
+                total=("amount", "sum"),
+                average=("amount", "mean"),
+                customers=("customer_id", "nunique"))
+           .reset_index())
+print(summary.round(2))` },
+      { title: 'count or size?', text: 'size counts rows. count counts values that are there, so missing amounts aren’t counted. West has 3 orders but only 2 amounts.', code: R`print(orders.groupby("region").size().to_dict())
+print(orders.groupby("region")["amount"].count().to_dict())` },
+      { title: 'Two columns, sorting and filtering groups', text: 'Group by a list of columns for one row per combination. Sort the result, or keep only some groups: that’s a filter on the summary, not on the rows.', code: R`by_two = orders.groupby(["region", "status"]).size().reset_index(name="orders")
+print(by_two.head(4))
+print(summary.sort_values("total", ascending=False)[["region", "total"]])
+print(summary[summary["orders"] >= 3]["region"].tolist())` }
+    ],
+    quiz: [
+      { q: 'With the spaces stripped, how many regions are there?', code: R`print(orders["region"].nunique())`, answer: '4', wrong: ['5', '3', '10'], explain: 'East, West, North and South; "East " joined East.' },
+      { q: 'What does this print?', code: R`print(orders.groupby("status").size()["Shipped"])`, answer: '5', wrong: ['4', '6', '1'], explain: 'With title() "shipped" became "Shipped", so it counts too.' },
+      { q: 'What does this print?', code: R`print(orders.groupby("region")["amount"].count()["North"])`, answer: '1', wrong: ['2', '0', '640.0'], explain: 'North has 2 orders, but one amount is missing, and count only counts values that are there.' }
+    ],
+    exercise: { task: 'Print the total amount per customer_id, biggest first, and show only the top 2.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+`, hint: 'groupby("customer_id")["amount"].sum(), then .sort_values(ascending=False).head(2).', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+totals = orders.groupby("customer_id")["amount"].sum().sort_values(ascending=False)
+print(totals.head(2))` },
+    own: { text: 'Summarize your own table by your category column: rows, total and average of your number column, biggest first.', code: '{READ}\nsummary = (df.groupby({CAT}, dropna=False)\n           .agg(rows=({CAT}, "size"), total=({NUM}, "sum"), average=({NUM}, "mean"))\n           .sort_values("total", ascending=False))\nprint(summary.head(15))' },
+    mistakes: ['Grouping on values that aren’t clean: "East" and "East " are two groups.', 'count when you meant size, or the other way round.', 'Rows with an empty group value vanish: pandas leaves them out unless you add dropna=False.', 'Summing a number column that was read as text: convert it first.'],
+    done: 'You can summarize any table by one or more columns, with several results at once, and you know what each count means.'
+  });
+
+  L.push({
+    id: 'i11', level: 'intermediate', title: 'Merge two tables', minutes: 30, files: ['orders.csv', 'customers.csv'],
+    learn: ['merge: columns of two tables side by side where a key matches', 'left, inner and outer, and counting what didn’t match', 'The two traps: keys of different types, and keys that repeat'],
+    why: 'Bringing the customer’s tier onto each order, the product name onto each sale: merges are everywhere, and a bad one doesn’t fail. It just leaves blanks or repeats rows, and every total after it is wrong.',
+    steps: [
+      { title: 'A left merge', text: 'how="left" keeps every order and adds the customer columns where customer_id matches. on names the key column, which both tables have.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+merged = orders.merge(customers, on="customer_id", how="left")
+print(merged.shape)
+print(merged[["order_id", "customer_id", "customer_name", "tier"]].head(4))` },
+      { title: 'What didn’t match?', text: 'indicator=True adds a _merge column: both, left_only (only in orders) or right_only. Count it every time. Order 1008 is for customer C09, who isn’t in customers.', code: R`check = orders.merge(customers, on="customer_id", how="left", indicator=True)
+print(check["_merge"].value_counts())
+print(check.loc[check["_merge"] == "left_only", ["order_id", "customer_id"]])` },
+      { title: 'left, inner, outer', text: 'inner keeps only rows that match on both sides; outer keeps everything from both. With one row per customer, a left merge has exactly as many rows as orders.', code: R`for how in ["left", "inner", "outer"]:
+    print(how, len(orders.merge(customers, on="customer_id", how=how)))` },
+      { title: 'Keys must be the same type', text: 'A number 1 and the text "1" are different keys. pandas refuses to merge a number column with a text column. Convert one side so they match.', code: R`a = pd.DataFrame({"id": [1, 2], "x": ["a", "b"]})
+b = pd.DataFrame({"id": ["1", "2"], "y": ["c", "d"]})
+a.merge(b, on="id")`, error: true },
+      { title: 'Convert, then merge', text: 'astype(int) turns the text ids into numbers, and now they match. (Going the other way, astype(str), is safer for codes with leading zeros.)', code: R`b["id"] = b["id"].astype(int)
+print(a.merge(b, on="id"))` },
+      { title: 'A repeated key multiplies rows', text: 'If C01 were in customers twice, each of C01’s orders would come out twice, with no error. validate="many_to_one" makes pandas check there’s one row per key on the right, and stop if not.', code: R`dup = pd.concat([customers, customers[customers["customer_id"] == "C01"]])
+print(len(orders.merge(dup, on="customer_id", how="left")), "rows instead of", len(orders))
+orders.merge(dup, on="customer_id", how="left", validate="many_to_one")`, error: true }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(orders.merge(customers, on="customer_id", how="inner")))`, answer: '9', wrong: ['10', '5', '11'], explain: 'Every order but 1008 has a matching customer.' },
+      { q: 'What does this print?', code: R`print((check["_merge"] == "left_only").sum())`, answer: '1', wrong: ['0', '2', '9'], explain: 'Only order 1008 (customer C09) has no match.' },
+      { q: 'What does this print?', code: R`print(merged["tier"].isna().sum())`, answer: '1', wrong: ['0', '2', '5'], explain: 'The left merge kept order 1008 and left its customer columns empty.' }
+    ],
+    exercise: { task: 'Bring each order’s tier from customers, then print the total amount per tier.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+`, hint: 'merge on "customer_id" with how="left", then groupby("tier")["amount"].sum().', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+merged = orders.merge(customers, on="customer_id", how="left")
+print(merged.groupby("tier")["amount"].sum())` },
+    own: { text: 'Before you merge your table with anything, check its key: its type, and whether any value repeats (a repeated key multiplies rows on the other side).', code: '{READ}\nprint({ID}, "is stored as", df[{ID}].dtype)\nrepeats = df[df.duplicated(subset={ID}, keep=False)]\nprint(len(repeats), "row(s) share an id with another row")\nprint(repeats[{ID}].value_counts().head(10))' },
+    mistakes: ['Not counting what didn’t match: a left merge never fails.', 'A key that repeats on the right: rows multiply and totals grow. Use validate="many_to_one".', 'Keys of different types, or with spaces and different capitals: clean and convert both sides first.', 'Two columns with the same name: pandas adds _x and _y. Use suffixes= to choose better names.'],
+    done: 'You can merge two tables, choose which rows to keep, and prove the merge didn’t lose or repeat rows.'
+  });
+
+  L.push({
+    id: 'i12', level: 'intermediate', title: 'Check referential integrity', minutes: 20, files: ['orders.csv', 'customers.csv'],
+    learn: ['Orphans: rows whose key points at nothing', 'isin and sets for fast lookups', 'Turning a check into a step that stops a load'],
+    why: 'Databases can refuse an order for a customer that doesn’t exist; files and lakes can’t. So you check: every customer_id in orders should be a customer. The ones that aren’t are orphans, and they’re why a report total doesn’t match.',
+    steps: [
+      { title: 'Which keys exist?', text: 'A set holds each value once and answers “is this in it?” very fast. isin asks that for every row at once.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+known = set(customers["customer_id"])
+orphan = ~orders["customer_id"].isin(known)
+print(orphan.sum(), "orphan(s)")
+print(orders.loc[orphan, ["order_id", "customer_id"]])` },
+      { title: 'The same key, written differently', text: 'A key with a space or other capitals looks like an orphan when it isn’t. Clean both sides the same way before comparing.', code: R`ids = pd.Series(["C01", "c01 ", "C02"])
+print(ids.isin(known).tolist())
+print(ids.str.strip().str.upper().isin(known).tolist())` },
+      { title: 'Is the parent key unique?', text: 'Each customer should be in customers once. If not, a merge later repeats rows. is_unique answers in one word.', code: R`print(customers["customer_id"].is_unique)
+print(customers["customer_id"].duplicated().sum(), "repeated id(s)")` },
+      { title: 'Parents nothing points at', text: 'The other direction: customers with no orders. Not an error, but often worth knowing. Here every customer has an order, so the result is empty.', code: R`unused = customers[~customers["customer_id"].isin(orders["customer_id"])]
+print(len(unused), "customer(s) with no orders")` },
+      { title: 'Make it a check that stops', text: 'In a load, an orphan may mean the customers file is late. raise stops the run with a message that says what and how many, so whoever reads the error knows what to do.', code: R`if orphan.any():
+    missing = sorted(orders.loc[orphan, "customer_id"].unique())
+    raise ValueError(f"{orphan.sum()} order(s) point at customers that don't exist: {missing}")`, error: true }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(set(["C01", "C02", "C01"])))`, answer: '2', wrong: ['3', '1', 'An error'], explain: 'A set keeps each value once.' },
+      { q: 'What does this print?', code: R`print(orders["customer_id"].isin(known).sum())`, answer: '9', wrong: ['10', '1', '5'], explain: 'Nine orders point at a known customer; one (C09) doesn’t.' },
+      { q: 'What does this print?', code: R`print("c09" in known)`, answer: 'False', wrong: ['True', 'None', 'An error'], explain: 'C09 isn’t a customer at all, and in any case the capitals don’t match.' }
+    ],
+    exercise: { task: 'Print, as a list, the order_id of every order whose customer isn’t in customers.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+`, hint: 'orders[~orders["customer_id"].isin(customers["customer_id"])], then ["order_id"].tolist().', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+customers = pd.read_csv("customers.csv")
+orphans = orders[~orders["customer_id"].isin(customers["customer_id"])]
+print(orphans["order_id"].tolist())` },
+    own: { text: 'Check your own key column the way a parent table should be: unique, never empty, and the same after trimming spaces.', code: '{READ}\nkey = df[{ID}].astype(str).str.strip()\nprint("Unique:", df[{ID}].is_unique)\nprint(df[{ID}].isna().sum(), "row(s) with no id")\nprint(key.duplicated().sum(), "repeated id(s) once spaces are trimmed")' },
+    mistakes: ['Comparing keys with spaces or other capitals: everything looks like an orphan.', 'Forgetting the parent key may repeat.', 'Stopping without saying which keys: put the count and examples in the error.', 'Checking against an old copy of the parent table.'],
+    done: 'You can find rows that point at nothing, check a key is unique, and stop a load with a clear message.'
+  });
+
+  L.push({
+    id: 'i13', level: 'intermediate', title: 'Validate data types', minutes: 30, files: ['orders.csv'],
+    learn: ['Writing down what you expect from each column: a small data contract', 'Checking types, required values and allowed values with one function', 'A report you can read, with examples'],
+    why: 'Files change without warning: a new column, a date in a new format, “TBC” in an amount. Checking against what you expect, every time, catches it on day one instead of in next month’s report.',
+    steps: [
+      { title: 'Write down what you expect', text: 'Dictionaries hold the contract: a type for each column, which ones must have a value, and the values allowed in a column.', code: R`import pandas as pd
+
+EXPECTED = {"order_id": "whole", "customer_id": "text", "order_date": "date",
+            "amount": "decimal", "status": "text", "region": "text"}
+REQUIRED = ["order_id", "customer_id", "order_date", "status"]
+ALLOWED = {"status": ["Shipped", "Open", "Cancelled"]}
+raw = pd.read_csv("orders.csv", dtype=str, keep_default_na=False)
+print(len(EXPECTED), "columns expected,", len(raw.columns), "found")` },
+      { title: 'Missing and extra columns', text: 'Sets make this one line each: what you expected but didn’t get, and what arrived that you didn’t expect.', code: R`print("Missing:", sorted(set(EXPECTED) - set(raw.columns)))
+print("Extra:", sorted(set(raw.columns) - set(EXPECTED)))` },
+      { title: 'One function for every type', text: 'For each value that’s there, can it be read as the type? The function returns the values that can’t.', code: R`def bad_values(s, kind):
+    """The non-empty values of s that can't be read as kind."""
+    s = s.astype(str).str.strip()
+    present = s != ""
+    if kind in ("whole", "decimal"):
+        n = pd.to_numeric(s, errors="coerce")
+        ok = n.notna() & (n % 1 == 0) if kind == "whole" else n.notna()
+    elif kind == "date":
+        ok = pd.to_datetime(s, errors="coerce", format="mixed").notna()
+    else:
+        ok = pd.Series(True, index=s.index)
+    return s[present & ~ok]
+
+for col, kind in EXPECTED.items():
+    bad = bad_values(raw[col], kind)
+    print(f"{col:12} {kind:8} {len(bad)} bad  {bad.tolist()[:3]}")` },
+      { title: 'Required and allowed values', text: 'Required: no empty values. Allowed: only values from the list. "shipped" isn’t allowed, because capitals count.', code: R`for col in REQUIRED:
+    print(col, (raw[col].str.strip() == "").sum(), "empty")
+for col, allowed in ALLOWED.items():
+    wrong = raw.loc[~raw[col].isin(allowed), col]
+    print(col, "not allowed:", wrong.tolist())` },
+      { title: 'One report', text: 'Collect each problem as a dictionary, then make a DataFrame of them: a report you can print, save or email.', code: R`problems = []
+for col, kind in EXPECTED.items():
+    bad = bad_values(raw[col], kind)
+    if len(bad):
+        problems.append({"column": col, "problem": "not " + kind, "rows": len(bad), "examples": bad.tolist()[:3]})
+for col, allowed in ALLOWED.items():
+    wrong = raw.loc[~raw[col].isin(allowed), col]
+    if len(wrong):
+        problems.append({"column": col, "problem": "not allowed", "rows": len(wrong), "examples": wrong.tolist()[:3]})
+report = pd.DataFrame(problems)
+print(report.to_string(index=False))` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(bad_values(pd.Series(["1", "2.5", "x", ""]), "whole")))`, answer: '2', wrong: ['1', '3', '0'], explain: '"2.5" isn’t whole and "x" isn’t a number; the empty value isn’t checked.' },
+      { q: 'What does this print?', code: R`print(sorted({"a", "b"} - {"b", "c"}))`, answer: "['a']", wrong: ["['c']", "['a', 'c']", "['b']"], explain: 'The values in the first set that aren’t in the second.' },
+      { q: 'What does this print?', code: R`print(len(report))`, answer: '2', wrong: ['1', '3', '6'], explain: 'Two problems: amount has "N/A", and status has "shipped".' }
+    ],
+    exercise: { task: 'Count how many of these values aren’t dates (empty values don’t count) and print the number.', start: R`import pandas as pd
+
+dates = pd.Series(["2026-01-05", "2026-13-01", "", "soon", "1/7/2026"])
+`, hint: 'Strip, keep the non-empty ones, then pd.to_datetime(..., errors="coerce", format="mixed") and count the NaT.', solution: R`import pandas as pd
+
+dates = pd.Series(["2026-01-05", "2026-13-01", "", "soon", "1/7/2026"])
+present = dates[dates.str.strip() != ""]
+parsed = pd.to_datetime(present, errors="coerce", format="mixed")
+print(parsed.isna().sum())` },
+    own: { text: 'Check three of your columns against what they should be. Add the rest of your columns to EXPECTED as you go.', code: 'import pandas as pd\n\n{READ_RAW}\n\ndef bad_values(s, kind):\n    s = s.astype(str).str.strip()\n    present = s != ""\n    if kind in ("whole", "decimal"):\n        n = pd.to_numeric(s.str.replace(r"[$,%]", "", regex=True), errors="coerce")\n        ok = n.notna() & (n % 1 == 0) if kind == "whole" else n.notna()\n    elif kind == "date":\n        ok = pd.to_datetime(s, errors="coerce").notna()\n    else:\n        ok = pd.Series(True, index=s.index)\n    return s[present & ~ok]\n\nEXPECTED = {{ID}: "text", {NUM}: "decimal", {DATE}: "date"}\nfor col, kind in EXPECTED.items():\n    bad = bad_values(raw[col], kind)\n    print(col, kind, len(bad), "bad", bad.tolist()[:3])' },
+    mistakes: ['Checking only the first rows: problems hide further down.', 'Treating an empty value as a type error: check required separately.', 'A report with counts but no examples: you can’t fix what you can’t see.', 'Writing the expectations inside the code: keep them in one dictionary at the top.'],
+    done: 'You can write down what a file should look like and check every column against it, with a report that shows what’s wrong.'
+  });
+
+  L.push({
+    id: 'i14', level: 'intermediate', title: 'Every file in a folder', minutes: 25, files: ['orders.csv'],
+    learn: ['Listing files with pathlib and a pattern (glob)', 'A loop that reads each file and stacks them into one table, with the file name', 'Skipping a file that doesn’t fit, and saying so'],
+    why: 'Data often arrives as a file a day, a month or a region. Loading them is a loop over files, not over rows. The important parts are knowing which file each row came from, and not letting one bad file spoil the rest.',
+    steps: [
+      { title: 'Make a practice folder', text: 'This splits orders.csv into one file per region in a folder called exports, plus a file that isn’t data. It empties the folder first, so you can run it again.', code: R`import pandas as pd
+from pathlib import Path
+
+orders = pd.read_csv("orders.csv")
+folder = Path("exports")
+folder.mkdir(exist_ok=True)
+for old in folder.glob("*"):
+    old.unlink()
+for region, part in orders.groupby(orders["region"].str.strip()):
+    part.to_csv(folder / f"orders_{region.lower()}.csv", index=False)
+(folder / "readme.txt").write_text("not data")
+print(sorted(p.name for p in folder.iterdir()))` },
+      { title: 'List the files you want', text: 'glob finds the files matching a pattern: * stands for anything. sorted() gives the same order every time.', code: R`files = sorted(folder.glob("orders_*.csv"))
+print([f.name for f in files])` },
+      { title: 'Read each one and stack them', text: 'Read every file into a list, add the file name as a column, then concat puts them one under the other. ignore_index=True numbers the rows again from 0.', code: R`parts = []
+for f in files:
+    df = pd.read_csv(f)
+    df["source_file"] = f.name
+    parts.append(df)
+    print(f.name, len(df), "row(s)")
+combined = pd.concat(parts, ignore_index=True)
+print(combined.shape)` },
+      { title: 'Check nothing was lost', text: 'The rows in all the files should add up to the rows in the result. Rows per file shows where each one came from.', code: R`print(sum(len(p) for p in parts) == len(combined))
+print(combined["source_file"].value_counts().sort_index())` },
+      { title: 'A file that doesn’t fit', text: 'One file with other columns would put blanks everywhere. Check each file’s columns, skip the ones that don’t match, and list what you skipped.', code: R`(folder / "orders_broken.csv").write_text("id,total\n1,5\n")
+expected = list(orders.columns)
+parts, skipped = [], []
+for f in sorted(folder.glob("orders_*.csv")):
+    df = pd.read_csv(f)
+    if list(df.columns) != expected:
+        skipped.append(f.name)
+        continue
+    parts.append(df.assign(source_file=f.name))
+print("Skipped:", skipped)
+print(len(pd.concat(parts, ignore_index=True)), "rows")` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(list(Path("exports").glob("*.csv"))))`, answer: '5', wrong: ['4', '6', '1'], explain: 'Four region files and the broken one; readme.txt doesn’t end in .csv.' },
+      { q: 'What does this print?', code: R`print(Path("exports/orders_east.csv").stem)`, answer: 'orders_east', wrong: ['orders_east.csv', 'exports', '.csv'], explain: 'stem is the file name without its extension; name keeps it, suffix is just .csv.' },
+      { q: 'What does this print?', code: R`print(len(pd.concat([pd.DataFrame({"a": [1]}), pd.DataFrame({"a": [2, 3]})])))`, answer: '3', wrong: ['2', '1', '5'], explain: 'concat stacks the rows: 1 + 2.' }
+    ],
+    exercise: { task: 'Using the files in exports, find the file with the most rows (skip files whose columns don’t match orders.csv) and print its name and row count.', start: R`import pandas as pd
+from pathlib import Path
+
+expected = list(pd.read_csv("orders.csv").columns)
+`, hint: 'Loop over sorted(Path("exports").glob("orders_*.csv")), skip when list(df.columns) != expected, and keep the name and count of the biggest so far.', solution: R`import pandas as pd
+from pathlib import Path
+
+expected = list(pd.read_csv("orders.csv").columns)
+best, most = None, -1
+for f in sorted(Path("exports").glob("orders_*.csv")):
+    df = pd.read_csv(f)
+    if list(df.columns) != expected:
+        continue
+    if len(df) > most:
+        best, most = f.name, len(df)
+print(best, most)` },
+    own: { text: 'List the files next to yours that have the same extension: the start of a loop that loads them all.', code: 'from pathlib import Path\n\nfile = Path({PATH})\nfiles = sorted(file.parent.glob("*" + file.suffix))\nprint(len(files), "file(s) like yours in", file.parent.resolve())\nfor f in files[:10]:\n    print(" ", f.name)' },
+    mistakes: ['Not adding the file name: when a number looks wrong, you can’t tell which file it came from.', 'Trusting every file has the same columns.', 'Reading files in whatever order the folder gives: sort them.', 'Looping over rows instead of files: one file at a time is enough.'],
+    done: 'You can load a whole folder of files into one table, know where each row came from, and set aside the files that don’t fit.'
+  });
+
+  L.push({
+    id: 'i15', level: 'intermediate', title: 'Errors and logging', minutes: 25, files: ['orders.csv'],
+    learn: ['try / except: handle an error you expect, and only that one', 'raise: stop with a message that says what to fix', 'logging: a record of what a run did, instead of scattered prints'],
+    why: 'Code that runs every night needs to say what it did and fail clearly when it can’t. Catching every error and carrying on hides problems; a log with counts makes them easy to find the next morning.',
+    steps: [
+      { title: 'try / except', text: 'Python runs the try part; if that kind of error happens, it runs the except part instead of stopping. Here a value that isn’t a number becomes None.', code: R`import pandas as pd
+
+def to_amount(text):
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+print([to_amount(x) for x in ["250.00", "N/A", "", "80.5"]])` },
+      { title: 'Catch only what you expect', text: 'Name the error you’re ready for. A bare except catches everything, including your own typos, and hides them. If you must catch more, at least print what it was.', code: R`for value in ["12", "x", None]:
+    try:
+        print(int(value))
+    except ValueError as e:
+        print("Not a number:", e)
+    except TypeError as e:
+        print("Not text at all:", type(e).__name__)` },
+      { title: 'raise a clear error', text: 'When something is wrong that the code can’t fix, stop, and say what and how to fix it. The message is for the person reading it at 7am.', code: R`def check_columns(df, needed):
+    missing = [c for c in needed if c not in df.columns]
+    if missing:
+        raise ValueError(f"Missing column(s): {missing}. The file has: {list(df.columns)}")
+
+orders = pd.read_csv("orders.csv")
+check_columns(orders, ["order_id", "amount"])
+print("Columns ok")
+check_columns(orders, ["order_id", "net_amount"])`, error: true },
+      { title: 'Logging instead of print', text: 'A logger labels each line (INFO, WARNING, ERROR) and can write to a file later without changing your code. stream=sys.stdout shows it like a print; force=True lets you set it up again in a notebook.', code: R`import logging, sys
+
+logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(levelname)s %(message)s", force=True)
+log = logging.getLogger("orders_load")
+log.info("Reading %s", "orders.csv")
+orders = pd.read_csv("orders.csv")
+log.info("Read %d rows", len(orders))
+missing = orders["amount"].isna().sum()
+if missing:
+    log.warning("%d order(s) have no amount", missing)
+log.debug("You won't see this: the level is INFO")` },
+      { title: 'Log, then fail', text: 'Put the two together: log what happened, and let the error stop the run (raise on its own re-raises it). The log line says where; the error says what.', code: R`def load(path):
+    try:
+        df = pd.read_csv(path)
+    except FileNotFoundError:
+        log.error("File not found: %s", path)
+        raise
+    log.info("Loaded %s: %d rows", path, len(df))
+    return df
+
+load("orders.csv")
+load("missing.csv")`, error: true }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`try:
+    int("5")
+except ValueError:
+    print("bad")
+else:
+    print("good")`, answer: 'good', wrong: ['bad', '5', 'bad\ngood'], explain: 'No error happened, so else runs.' },
+      { q: 'What does this print?', code: R`try:
+    [1, 2][5]
+except IndexError:
+    print("no such position")`, answer: 'no such position', wrong: ['2', 'None', 'An error'], explain: 'Position 5 doesn’t exist in a list of two, which is an IndexError.' },
+      { q: 'What does this print?', code: R`print(to_amount("1e3"))`, answer: '1000.0', wrong: ['None', '1e3', 'An error'], explain: '1e3 is how Python writes 1 × 10³, so float reads it. That’s worth knowing when an “id” turns into a number.' }
+    ],
+    exercise: { task: 'Count how many of these values can’t be turned into a number with float(), using try / except, and print the count.', start: R`values = ["12", "x", "3.5", "", "N/A"]
+`, hint: 'Start a counter at 0. In a loop, try float(v); in except ValueError, add 1.', solution: R`values = ["12", "x", "3.5", "", "N/A"]
+failed = 0
+for v in values:
+    try:
+        float(v)
+    except ValueError:
+        failed += 1
+print(failed)` },
+    own: { text: 'Read your file inside try / except with a log: what it read, and a warning for each column with missing values.', code: 'import logging, sys\nimport pandas as pd\n\nlogging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(levelname)s %(message)s", force=True)\nlog = logging.getLogger("my_load")\ntry:\n    {READ_LINE}\nexcept FileNotFoundError:\n    log.error("Can\'t find the file: check the path in lesson 1")\n    raise\nlog.info("Read %d rows and %d columns", *df.shape)\nfor col in df.columns:\n    n = df[col].isna().sum()\n    if n:\n        log.warning("%s: %d missing", col, n)' },
+    mistakes: ['except: with nothing after it: it hides every error, including bugs.', 'Catching an error and carrying on as if nothing happened: at least log it, usually stop.', 'Error messages without detail: name the file, the column and the values.', 'In real jobs, leaving the time out of the log format: add %(asctime)s.'],
+    done: 'You can handle the errors you expect, stop clearly on the ones you can’t fix, and keep a log of what a run did.'
+  });
+
+  L.push({
+    id: 'i16', level: 'intermediate', title: 'Keep the latest row per key', minutes: 20, files: ['orders.csv'],
+    learn: ['Sort, then drop_duplicates(keep="last"): the latest row per key', 'Breaking ties so the result is the same every run', 'Why groupby().last() isn’t the same thing'],
+    why: 'Files often hold several versions of the same thing: a customer updated twice, an order changed. Most reports want the latest one. Getting it wrong means old values in the report, or a different answer each run.',
+    steps: [
+      { title: 'Several rows per key', text: 'Some customers have several orders. Count them first so you know what to expect: the result should have one row per customer.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.groupby("customer_id").size().to_dict())
+print(orders["customer_id"].nunique(), "customers")` },
+      { title: 'Sort, then keep the last', text: 'Sort by date so the latest is last, then drop_duplicates keeps one row per customer_id: the last. The dates are written year-month-day, so sorting them as text works; convert other formats to dates first.', code: R`latest = (orders.sort_values("order_date")
+          .drop_duplicates(subset="customer_id", keep="last"))
+print(latest[["customer_id", "order_id", "order_date"]].sort_values("customer_id").to_string(index=False))` },
+      { title: 'Break ties', text: 'If two rows have the same date, which one is last depends on chance. Sort by a second column too, so the answer is the same every run.', code: R`latest = (orders.sort_values(["order_date", "order_id"])
+          .drop_duplicates(subset="customer_id", keep="last"))
+print(len(latest), "rows")
+print(latest["customer_id"].is_unique)` },
+      { title: 'With real dates', text: 'idxmax gives the row label of the biggest value in each group; loc then picks those rows. It needs real dates, not text.', code: R`orders["order_date"] = pd.to_datetime(orders["order_date"])
+rows = orders.groupby("customer_id")["order_date"].idxmax()
+print(orders.loc[rows, "order_id"].tolist())` },
+      { title: 'last() isn’t the latest row', text: 'groupby().last() takes the last value that’s there in each column separately, skipping missing ones. For C02 the latest order (1006) has no amount, so last() quietly takes the amount from an older order.', code: R`row = latest.set_index("customer_id").loc["C02"]
+print(row["order_id"], row["amount"])
+print(orders.sort_values("order_date").groupby("customer_id")["amount"].last()["C02"])` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(latest))`, answer: '6', wrong: ['5', '10', '3'], explain: 'One row per customer, and orders has six different customer_ids (C09 too).' },
+      { q: 'What does this print?', code: R`print(latest.set_index("customer_id").loc["C01", "order_id"])`, answer: '1010', wrong: ['1001', '1003', '1008'], explain: 'C01’s orders are 1001, 1003 and 1010; 1010 is the latest.' },
+      { q: 'What does this print?', code: R`print(len(orders.drop_duplicates(subset="customer_id", keep=False)))`, answer: '3', wrong: ['6', '0', '4'], explain: 'keep=False drops every row whose customer appears more than once, leaving the customers with exactly one order: C04, C05 and C09.' }
+    ],
+    exercise: { task: 'Print, as a sorted list, the order_id of each customer’s earliest order.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+`, hint: 'Sort by order_date, then drop_duplicates on customer_id with keep="first". sorted(…["order_id"].tolist()).', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+first = orders.sort_values(["order_date", "order_id"]).drop_duplicates(subset="customer_id", keep="first")
+print(sorted(first["order_id"].tolist()))` },
+    own: { text: 'Keep the latest row per id in your table, by your date column.', code: '{READ}\nwhen = pd.to_datetime(df[{DATE}], errors="coerce")\nlatest = (df.assign(_when=when)\n          .sort_values("_when", na_position="first")\n          .drop_duplicates(subset={ID}, keep="last")\n          .drop(columns="_when"))\nprint(len(df), "rows ->", len(latest), "rows, one per", {ID})' },
+    mistakes: ['Sorting dates stored as text in a month-first format: 12/1 sorts after 2/1. Convert to dates first.', 'Not breaking ties: the result can change from run to run.', 'Using groupby().last() and expecting a whole row: it mixes values from different rows.', 'Forgetting to check the result has one row per key.'],
+    done: 'You can keep one row per key, the latest, and get the same answer every time.'
+  });
+
   /* the rest of the course, shown as coming next */
   L.soon = [
-    ['intermediate', 'Converting types safely'], ['intermediate', 'Group and aggregate'], ['intermediate', 'Merge two tables'], ['intermediate', 'Check referential integrity'],
-    ['intermediate', 'Validate data types'], ['intermediate', 'Every file in a folder'], ['intermediate', 'Errors and logging'], ['intermediate', 'Keep the latest row per key'],
     ['advanced', 'Window functions'], ['advanced', 'PySpark: how it differs from pandas'], ['advanced', 'Incremental loads with a watermark'], ['advanced', 'Upsert into Delta with MERGE'],
     ['advanced', 'One job for a list of tables'], ['advanced', 'APIs: paging and retries'], ['advanced', 'Reusable code with tests'], ['advanced', 'Speed: columns, not rows; big files in chunks']
   ];

@@ -17,5 +17,5 @@ Jupyter, VS Code or Databricks).
 | Level | Lessons |
 |---|---|
 | Basic | Bring in your own data · Look at a table · Values and types · Lists and dictionaries · Loops and conditions · Functions · Working with text · Choosing columns and filtering rows |
-| Intermediate | Missing values (and the N/A trap) · *coming:* converting types, group and aggregate, merge, referential integrity, validating types, every file in a folder, errors and logging, latest row per key |
+| Intermediate | Missing values (and the N/A trap) · Converting types safely · Group and aggregate · Merge two tables · Check referential integrity · Validate data types · Every file in a folder · Errors and logging · Keep the latest row per key |
 | Advanced | *coming:* window functions, PySpark, incremental loads, Delta MERGE, config-driven loops, APIs, reusable code with tests, speed |

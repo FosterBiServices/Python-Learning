@@ -28,12 +28,12 @@
   const pathLit = p => { const t = String(p || '').trim().replace(/^["']|["']$/g, '').replace(/[\\/]+$/, ''); return t ? (/["\n]/.test(t) ? pyStr(t) : 'r"' + t + '"') : '"' + (mine.kind === 'excel' ? 'your_file.xlsx' : mine.kind === 'parquet' ? 'your_file.parquet' : 'your_file.csv') + '"'; };
   function readLine(name, raw) {
     const h = Number(mine.header) > 1 ? ', header=' + (Number(mine.header) - 1) : '', P = pathLit(mine.path);
-    if (mine.kind === 'parquet') return raw ? name + ' = df.astype("string").fillna("")   # Parquet keeps real empties: no words to look for' : name + ' = pd.read_parquet(' + P + ')';
+    if (mine.kind === 'parquet') return name + ' = pd.read_parquet(' + P + ')' + (raw ? '.astype("string").fillna("")   # Parquet keeps real empties: no words to look for' : '');
     if (mine.kind === 'excel') return name + ' = pd.read_excel(' + P + (mine.sheet.trim() ? ', sheet_name=' + pyStr(mine.sheet.trim()) : '') + h + (raw ? ', keep_default_na=False' : '') + ')';
     return name + ' = pd.read_csv(' + P + (mine.sep && mine.sep !== ',' ? ', sep=' + (mine.sep === '\\t' ? '"\\t"' : pyStr(mine.sep)) : '') + h + (mine.encoding ? ', encoding=' + pyStr(mine.encoding) : '') + (raw ? ', keep_default_na=False' : '') + ')';
   }
   const colTok = k => (mine.roles[k] ? pyStr(mine.roles[k]) : '"your_' + { id: 'id', cat: 'category', num: 'number', date: 'date' }[k] + '_column"');
-  const ownCode = tpl => tpl.replace('{READ}', 'import pandas as pd\n\n' + readLine('df')).replace('{READ_RAW}', readLine('raw', true)).replace(/\{ID\}/g, colTok('id')).replace(/\{CAT\}/g, colTok('cat')).replace(/\{NUM\}/g, colTok('num')).replace(/\{DATE\}/g, colTok('date'));
+  const ownCode = tpl => tpl.replace('{READ_LINE}', readLine('df')).replace(/\{PATH\}/g, pathLit(mine.path)).replace('{READ}', 'import pandas as pd\n\n' + readLine('df')).replace('{READ_RAW}', readLine('raw', true)).replace(/\{ID\}/g, colTok('id')).replace(/\{CAT\}/g, colTok('cat')).replace(/\{NUM\}/g, colTok('num')).replace(/\{DATE\}/g, colTok('date'));
   function minePanel() {
     const cols = headCols(), opt = (v, list) => list.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
     return '<section class="card mine" id="minePanel" aria-labelledby="h-mine"><h2 id="h-mine">Your data</h2><p>Tell the page about one of your own files. It writes the code that reads it, and every lesson gets a “Try it on your data” part that uses it. Only the path and column names are kept, in this browser; your data never leaves your computer.</p>'

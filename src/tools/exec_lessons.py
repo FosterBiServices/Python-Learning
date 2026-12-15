@@ -9,10 +9,19 @@ os.chdir(sys.argv[2])
 import pandas as pd
 pd.set_option("display.width", 80)
 
+class Out:
+    """One stdout for the whole run whose target changes per step, like a notebook's: a logger set up in one step
+    (stream=sys.stdout) still prints in the next."""
+    def __init__(self): self.buf = io.StringIO()
+    def write(self, t): return self.buf.write(t)
+    def flush(self): pass
+OUT = Out()
+sys.stdout = OUT
+
 def run(code, ns, expect_error=False):
-    buf = io.StringIO()
+    buf = OUT.buf = io.StringIO()
     try:
-        with contextlib.redirect_stdout(buf):
+        if True:
             exec(compile(code, "<lesson>", "exec"), ns)
     except Exception as e:
         last = traceback.format_exception_only(type(e), e)[-1].strip()
@@ -30,4 +39,5 @@ for L in lessons:
     quiz = [run(q["code"], dict(ns)) for q in L["quiz"]]
     ex = run(L["exercise"]["solution"], {})
     result["lessons"][L["id"]] = {"steps": steps, "quiz": quiz, "exercise": ex}
+sys.stdout = sys.__stdout__
 print(json.dumps(result))

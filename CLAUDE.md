@@ -48,6 +48,10 @@ node src/tests/pagetest.js                                                     #
   machine, like os.getcwd()) must run, and the page shows the example given. Lessons refer to each other by title, not
   number, so the order can change. Ids stay put when lessons move (progress is kept by id). Quiz code runs after the lesson's steps, in a copy of their variables; the exercise solution runs alone.
   `L.soon` lists the lessons still to write; `L.LEVELS` the three levels.
+- `exec_lessons.py` keeps ONE sys.stdout for the whole run (its target changes per step), as a notebook does: a logger
+  set up with stream=sys.stdout in one step still prints in the next (redirect_stdout per step lost those lines).
+- Own-data tokens: `{READ}` (import + read into df), `{READ_LINE}` (just the read line), `{READ_RAW}` (raw, everything
+  as written), `{PATH}` (the path literal), `{ID}` `{CAT}` `{NUM}` `{DATE}` (column names).
 - `lp_ui.js`: hash routes (`#/` home, `#/<id>` a lesson); progress in `localStorage` `lpy.done`; questions shuffle in a
   fixed order, a wrong answer gets a nudge and the reason only after two tries; the exercise compares pasted output
   (trailing spaces and blank edge lines ignored, pandas 2 or 3 output accepted); each lesson downloads as an .ipynb.
@@ -55,7 +59,7 @@ node src/tests/pagetest.js                                                     #
 ## Written so far (Dec 2026)
 
 Basic: Bring in your own data, Look at a table, Values and types, Lists and dictionaries, Loops and conditions,
-Functions, Working with text, Choosing columns and filtering rows. Intermediate: Missing values. Next, per the plan the owner agreed: converting types, group and
-aggregate, merge, referential integrity, validating types, every file in a folder, errors and logging, latest row per key;
-then Advanced (window functions, PySpark, watermarks, Delta MERGE, config-driven loops, APIs, tests, speed), with PySpark
+Functions, Working with text, Choosing columns and filtering rows. Intermediate (all 9): Missing values, Converting types
+safely, Group and aggregate, Merge two tables, Check referential integrity, Validate data types, Every file in a folder
+(makes its own exports/ folder, empties it first), Errors and logging, Keep the latest row per key. Next: Advanced (window functions, PySpark, watermarks, Delta MERGE, config-driven loops, APIs, tests, speed), with PySpark
 lessons of their own and "See it in PySpark" where it fits.

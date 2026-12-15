@@ -18,8 +18,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lpt-'));
 Object.keys(D.files).forEach(f => fs.writeFileSync(path.join(dir, f), D.files[f]));
 Object.keys(O.files).forEach(f => fs.writeFileSync(path.join(dir, f), Buffer.from(O.files[f], 'base64')));   // the practice workbook, as the page offers it
 // "Try it on your data": run each lesson's own-data code with the practice file standing in for the learner's
-const own = L.filter(l => l.own).map(l => ({ id: 'own_' + l.id, steps: [{ title: 'own', text: 'own', code: l.own.code.replace('{READ}', 'import pandas as pd\n\ndf = pd.read_csv("orders.csv")').replace('{READ_RAW}', 'raw = pd.read_csv("orders.csv", keep_default_na=False)').replace(/\{ID\}/g, '"order_id"').replace(/\{CAT\}/g, '"region"').replace(/\{NUM\}/g, '"amount"').replace(/\{DATE\}/g, '"order_date"') }], quiz: [], exercise: { solution: 'pass' } }));
-ok('every lesson has a part for the learner’s own data', L.every(l => l.own && /\{READ\}/.test(l.own.code)));
+const own = L.filter(l => l.own).map(l => ({ id: 'own_' + l.id, steps: [{ title: 'own', text: 'own', code: l.own.code.replace('{READ}', 'import pandas as pd\n\ndf = pd.read_csv("orders.csv")').replace('{READ_RAW}', 'raw = pd.read_csv("orders.csv", keep_default_na=False)').replace('{READ_LINE}', 'df = pd.read_csv("orders.csv")').replace(/\{PATH\}/g, '"orders.csv"').replace(/\{ID\}/g, '"order_id"').replace(/\{CAT\}/g, '"region"').replace(/\{NUM\}/g, '"amount"').replace(/\{DATE\}/g, '"order_date"') }], quiz: [], exercise: { solution: 'pass' } }));
+ok('every lesson has a part for the learner’s own data', L.every(l => l.own && /\{READ(_LINE|_RAW)?\}|\{PATH\}/.test(l.own.code)));
 fs.writeFileSync(path.join(dir, 'own.json'), JSON.stringify(own));
 fs.writeFileSync(path.join(dir, 'lessons.json'), JSON.stringify(L));
 const pys = (process.env.LP_PYTHONS || 'python3').split(',');
