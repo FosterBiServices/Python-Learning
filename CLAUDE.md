@@ -2,8 +2,8 @@
 
 A standalone learning aid (owner, Dec 2026: "a tool that will help beginners learn and understand Python better... a set
 of basic skills, some intermediate skills, and some advanced skills"; "its own standalone tool, an actual learning aid,
-separate from my data engineering toolkit"). It grew out of the Data Engineering Toolkit's Python Snippets page, which
-stays there as a code generator. Same branding and build style as the toolkits.
+separate from my data engineering toolkit"). No links to or from the Data Engineering Toolkit (owner, Dec 2026). Same
+branding and build style as the toolkits.
 
 ## Rules (same as the Foster BI toolkits)
 

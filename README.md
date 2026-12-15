@@ -18,6 +18,3 @@ Jupyter, VS Code or Databricks).
 | Basic | Values and types · Lists and dictionaries · Loops and conditions · Functions · Working with text · A first look at data with pandas · Choosing columns and filtering rows |
 | Intermediate | Missing values (and the N/A trap) · *coming:* converting types, group and aggregate, merge, referential integrity, validating types, every file in a folder, errors and logging, latest row per key |
 | Advanced | *coming:* window functions, PySpark, incremental loads, Delta MERGE, config-driven loops, APIs, reusable code with tests, speed |
-
-Sister site: the [Foster BI Data Engineering Toolkit](https://fosterbiservices.github.io/Data-Engineering-Toolkit/),
-whose Python Snippets page writes the same kinds of code for your own tables.
