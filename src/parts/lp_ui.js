@@ -9,6 +9,48 @@
   const load = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const keep = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) { /* private mode: progress isn't kept */ } };
   let done = new Set(load('done', []).filter(x => typeof x === 'string'));
+
+  /* ---------- your data: the learner's own file, saved in this browser only (path, column names, roles; never the data) ---------- */
+  const MINE0 = { kind: 'csv', path: '', sheet: '', sep: ',', header: 1, encoding: '', head: '', roles: { id: '', cat: '', num: '', date: '' } };
+  const m0 = load('mine', {}); let mine = Object.assign({}, MINE0, m0 && typeof m0 === 'object' ? m0 : {}); mine.roles = Object.assign({}, MINE0.roles, mine.roles || {});
+  const ROLES = [['id', 'An id or key column', /(^|_|\s)(id|no|nbr|number|code|key)$|^id/i], ['cat', 'A category to group by', /status|region|type|category|tier|segment|group|state|country|department|name/i], ['num', 'A number column', /amount|price|qty|quantity|total|value|cost|sales|revenue|units|count/i], ['date', 'A date column', /date|time|_at$|_on$|day|month/i]];
+  const SEPS = [[',', 'Comma ,'], [';', 'Semicolon ;'], ['\\t', 'Tab'], ['|', 'Pipe |']];
+  function headCols() {
+    const line = String(mine.head || '').replace(/^\uFEFF/, '').split(/\r?\n/).find(x => x.trim()) || '';
+    const sep = line.indexOf('\t') >= 0 ? '\t' : [',', ';', '|'].sort((a, b) => line.split(b).length - line.split(a).length)[0];
+    return line.split(sep).map(c => c.trim().replace(/^"|"$/g, '')).filter(Boolean);
+  }
+  function guessRoles() {
+    const cols = headCols(), used = new Set();
+    ROLES.forEach(([k, , rx]) => { if (mine.roles[k] && cols.indexOf(mine.roles[k]) >= 0) { used.add(mine.roles[k]); return; } const c = cols.find(x => rx.test(x) && !used.has(x)); mine.roles[k] = c || ''; if (c) used.add(c); });
+  }
+  const pyStr = v => JSON.stringify(String(v));
+  const pathLit = p => { const t = String(p || '').trim().replace(/^["']|["']$/g, '').replace(/[\\/]+$/, ''); return t ? (/["\n]/.test(t) ? pyStr(t) : 'r"' + t + '"') : '"' + (mine.kind === 'excel' ? 'your_file.xlsx' : mine.kind === 'parquet' ? 'your_file.parquet' : 'your_file.csv') + '"'; };
+  function readLine(name, raw) {
+    const h = Number(mine.header) > 1 ? ', header=' + (Number(mine.header) - 1) : '', P = pathLit(mine.path);
+    if (mine.kind === 'parquet') return raw ? name + ' = df.astype("string").fillna("")   # Parquet keeps real empties: no words to look for' : name + ' = pd.read_parquet(' + P + ')';
+    if (mine.kind === 'excel') return name + ' = pd.read_excel(' + P + (mine.sheet.trim() ? ', sheet_name=' + pyStr(mine.sheet.trim()) : '') + h + (raw ? ', keep_default_na=False' : '') + ')';
+    return name + ' = pd.read_csv(' + P + (mine.sep && mine.sep !== ',' ? ', sep=' + (mine.sep === '\\t' ? '"\\t"' : pyStr(mine.sep)) : '') + h + (mine.encoding ? ', encoding=' + pyStr(mine.encoding) : '') + (raw ? ', keep_default_na=False' : '') + ')';
+  }
+  const colTok = k => (mine.roles[k] ? pyStr(mine.roles[k]) : '"your_' + { id: 'id', cat: 'category', num: 'number', date: 'date' }[k] + '_column"');
+  const ownCode = tpl => tpl.replace('{READ}', 'import pandas as pd\n\n' + readLine('df')).replace('{READ_RAW}', readLine('raw', true)).replace(/\{ID\}/g, colTok('id')).replace(/\{CAT\}/g, colTok('cat')).replace(/\{NUM\}/g, colTok('num')).replace(/\{DATE\}/g, colTok('date'));
+  function minePanel() {
+    const cols = headCols(), opt = (v, list) => list.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
+    return '<section class="card mine" id="minePanel" aria-labelledby="h-mine"><h2 id="h-mine">Your data</h2><p>Tell the page about one of your own files. It writes the code that reads it, and every lesson gets a “Try it on your data” part that uses it. Only the path and column names are kept, in this browser; your data never leaves your computer.</p>'
+      + '<div class="mgrid"><label>File type<select data-m="kind">' + opt(mine.kind, [['csv', 'CSV or text file'], ['excel', 'Excel workbook (.xlsx)'], ['parquet', 'Parquet']]) + '</select></label>'
+      + '<label class="wide">Where the file is <span class="hint">the full path, or just the name if it’s next to your notebook</span><input type="text" data-m="path" value="' + esc(mine.path) + '" placeholder="C:\\Data\\sales.csv" spellcheck="false" autocomplete="off"></label>'
+      + (mine.kind === 'excel' ? '<label>Sheet <span class="hint">empty = the first</span><input type="text" data-m="sheet" value="' + esc(mine.sheet) + '" placeholder="Sheet1" spellcheck="false"></label>' : '')
+      + (mine.kind === 'csv' ? '<label>Separator<select data-m="sep">' + opt(mine.sep, SEPS) + '</select></label><label>Text encoding<select data-m="encoding">' + opt(mine.encoding, [['', 'Standard (UTF-8)'], ['cp1252', 'Windows (cp1252): try if you get UnicodeDecodeError']]) + '</select></label>' : '')
+      + (mine.kind !== 'parquet' ? '<label>Column names are on row <input type="number" min="1" max="100" data-m="header" value="' + esc(mine.header) + '"></label>' : '') + '</div>'
+      + '<label class="wide">Your column names <span class="hint">paste the first row of your file, or print(list(df.columns)) and paste that</span><textarea data-m="head" rows="2" spellcheck="false" placeholder="order_id,customer_id,order_date,amount,status,region">' + esc(mine.head) + '</textarea></label>'
+      + (cols.length ? '<div class="mgrid">' + ROLES.map(([k, label]) => '<label>' + esc(label) + '<select data-role="' + k + '"><option value="">(none)</option>' + cols.map(c => '<option' + (c === mine.roles[k] ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>').join('') + '</div>' : '')
+      + '<div class="ownread"></div></section>';
+  }
+  function refreshOwn() {
+    document.querySelectorAll('[data-own]').forEach(b => { const id = b.dataset.own, l = byId(id), code = id === 'read' ? 'import pandas as pd\n\n' + readLine('df') + '\nprint(df.shape)' : ownCode(l.own.code); copies['own' + id] = code; b.querySelector('pre').innerHTML = hl(code); });
+    document.querySelectorAll('.ownstate').forEach(x => { x.hidden = !!mine.path.trim(); });
+  }
+  function saveMine() { keep('mine', mine); }
   const byId = id => L.find(l => l.id === id), inLevel = lv => L.filter(l => l.level === lv);
   const number = l => L.indexOf(l) + 1;
 
@@ -17,7 +59,7 @@
   const RX = new RegExp('("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\')|(#[^\\n]*)|([rfbRFB]{0,2}"(?:\\\\.|[^"\\\\\\n])*"|[rfbRFB]{0,2}\'(?:\\\\.|[^\'\\\\\\n])*\')|\\b(' + KW + ')\\b|([^#"\'\\w]+|\\w+)', 'g');
   const hl = code => code.replace(RX, (m, doc, com, str, kw) => doc || str ? '<span class="tok-str">' + esc(m) + '</span>' : com ? '<span class="tok-com">' + esc(m) + '</span>' : kw ? '<span class="tok-kw">' + esc(m) + '</span>' : esc(m));
   const codeBox = (code, label, id) => '<div class="code"><div class="cb"><span>' + esc(label || 'Python') + '</span><button type="button" class="btn" data-copy="' + esc(id) + '">Copy</button></div><pre>' + hl(code) + '</pre></div>';
-  const outBox = (o, err) => '<div class="out' + (err ? ' err' : '') + '"><div class="ol">' + (err ? 'You’ll see an error ending with' : 'You should see') + '</div><pre>' + esc(o.out || '(nothing printed)') + '</pre></div>'
+  const outBox = (o, err) => '<div class="out' + (err ? ' err' : '') + '"><div class="ol">' + (err ? 'You’ll see an error ending with' : o.varies ? 'You’ll see your own folder, something like' : 'You should see') + '</div><pre>' + esc(o.out || '(nothing printed)') + '</pre></div>'
     + (o.out3 ? '<details class="v3"><summary>pandas ' + esc(O.pandas3.split('.')[0]) + ' shows this a little differently</summary><pre>' + esc(o.out3) + '</pre></details>' : '');
   const copies = {};
 
@@ -32,6 +74,7 @@
     const cells = [md('# ' + number(l) + '. ' + l.title + '\n\n' + l.why + '\n\nYou’ll learn:\n' + l.learn.map(x => '- ' + x).join('\n') + (l.files ? '\n\nPut ' + l.files.join(' and ') + ' in the same folder as this notebook.' : ''))];
     l.steps.forEach((s, i) => { cells.push(md('## ' + (i + 1) + '. ' + s.title + '\n\n' + s.text + (s.error ? '\n\n*This one stops with an error on purpose.*' : ''))); cells.push(py(s.code)); });
     cells.push(md('## Exercise\n\n' + l.exercise.task + '\n\nHint: ' + l.exercise.hint), py(l.exercise.start.replace(/\n+$/, '')));
+    if (l.own) cells.push(md('## Try it on your data\n\n' + l.own.text), py(ownCode(l.own.code)));
     return JSON.stringify({ cells, metadata: { kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' }, language_info: { name: 'python' } }, nbformat: 4, nbformat_minor: 4 }, null, 1);
   }
 
@@ -50,8 +93,9 @@
       + '<div><b class="n">1</b><p>Open Jupyter (or VS Code, or a Databricks notebook) and put the <b>practice files</b> in the same folder as your notebook.</p></div>'
       + '<div><b class="n">2</b><p>In each lesson, read a step, <b>type or copy the code</b> and run it. Compare what you get with “You should see”.</p></div>'
       + '<div><b class="n">3</b><p>Answer the <b>“What will this print?”</b> questions before you run them, then do the <b>exercise</b> yourself. The hint and solution are there if you need them.</p></div></div>'
-      + '<div class="btnrow">' + Object.keys(D.files).map(f => '<button type="button" class="btn" data-file="' + esc(f) + '">Download ' + esc(f) + '</button>').join('')
+      + '<div class="btnrow">' + Object.keys(D.files).concat(Object.keys(O.files)).map(f => '<button type="button" class="btn" data-file="' + esc(f) + '">Download ' + esc(f) + '</button>').join('')
       + (next ? '<a class="btn primary" href="#/' + next.id + '">' + (done.size ? 'Continue: ' : 'Start: ') + number(next) + '. ' + esc(next.title) + '</a>' : '') + '</div></section>'
+      + '<section class="card"><h2>Your data</h2><p>' + (mine.path.trim() ? 'Lessons use <span class="mono">' + esc(mine.path) + '</span> in their “Try it on your data” parts. <a href="#/r1">Change it in lesson 1</a>.' : 'Bring in one of your own files in <a href="#/r1">lesson 1</a>, and every lesson gets a part that runs on it.') + '</p></section>'
       + '<div class="levels">' + L.LEVELS.map(level).join('') + '</div>';
   }
 
@@ -79,12 +123,18 @@
       + '<div class="btnrow"><button type="button" class="btn primary" id="compare">Compare</button><button type="button" class="btn" id="hint" aria-expanded="false">Show a hint</button><button type="button" class="btn" id="sol" aria-expanded="false">Show the solution</button></div>'
       + '<div id="exMsg" aria-live="polite"></div><div class="reveal" id="hintBox" hidden><p><b>Hint:</b> ' + esc(l.exercise.hint) + '</p></div>'
       + '<div class="reveal" id="solBox" hidden>' + codeBox(l.exercise.solution, 'A solution (yours can differ and still be right)', l.id + 'sol') + outBox(o.exercise) + '</div></section>'
+      + (l.id === 'r1' ? minePanel() : '')
+      + (l.own ? '<section class="card own" aria-labelledby="h-own"><h2 id="h-own">Try it on your data</h2><p>' + esc(l.own.text) + ' Your numbers will be your own, so there’s nothing to compare: read what it prints.</p>'
+        + '<p class="msg info ownstate"' + (mine.path.trim() ? ' hidden' : '') + '>' + (l.id === 'r1' ? 'Fill in “Your data” above and this code uses your file.' : 'Set up your file in <a href="#/r1">lesson 1, Your data</a>, and this code uses your file and columns.') + '</p>'
+        + '<div data-own="' + l.id + '">' + codeBox('', 'Your data', 'own' + l.id) + '</div></section>' : '')
       + '<section class="card" aria-labelledby="h-mis"><h2 id="h-mis">Common mistakes</h2><ul class="learn">' + l.mistakes.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'
       + '<h3>Now you can…</h3><p>' + esc(l.done) + '</p></section>'
       + '<nav class="lnav" aria-label="Lessons">' + (prev ? '<a class="btn" href="#/' + prev.id + '">← ' + esc(prev.title) + '</a>' : '<a class="btn" href="#/">← All lessons</a>')
       + '<button type="button" class="btn ' + (done.has(l.id) ? 'done' : '') + '" id="markDone" aria-pressed="' + done.has(l.id) + '">' + (done.has(l.id) ? '✓ Done' : 'Mark as done') + '</button>'
       + (nxt ? '<a class="btn primary" href="#/' + nxt.id + '">' + esc(nxt.title) + ' →</a>' : '<a class="btn primary" href="#/">All lessons</a>') + '</nav>';
 
+    if ($('minePanel')) { $('minePanel').querySelector('.ownread').innerHTML = '<h3>The line that reads your file</h3><div data-own="read">' + codeBox('', 'Reads your file', 'ownread') + '</div>'; }
+    refreshOwn();
     $('hint').onclick = () => { const b = $('hintBox'); b.hidden = !b.hidden; $('hint').setAttribute('aria-expanded', String(!b.hidden)); };
     $('sol').onclick = () => { const b = $('solBox'); b.hidden = !b.hidden; $('sol').setAttribute('aria-expanded', String(!b.hidden)); $('sol').textContent = b.hidden ? 'Show the solution' : 'Hide the solution'; };
     $('compare').onclick = () => {
@@ -117,10 +167,28 @@
     const c = e.target.closest('[data-copy]'), f = e.target.closest('[data-file]'), nb = e.target.closest('[data-nb]'), ch = e.target.closest('[data-check]');
     if (c) { const text = copies[c.dataset.copy]; const ok = () => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy'; }, 1400); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => { c.textContent = 'Select and copy'; }); else c.textContent = 'Select and copy'; }
-    if (f) download(f.dataset.file, D.files[f.dataset.file], 'text/csv');
+    if (f) { const n = f.dataset.file; if (D.files[n]) download(n, D.files[n], 'text/csv'); else { const b = atob(O.files[n]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); download(n, u, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); } }
     if (nb) { const l = byId(nb.dataset.nb); download(String(number(l)).padStart(2, '0') + '_' + l.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '.ipynb', notebook(l), 'application/json'); }
     if (ch) checkQuiz(byId(location.hash.replace(/^#\/?/, '')), Number(ch.dataset.check));
   });
+  document.addEventListener('input', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.m || el.tagName === 'SELECT') return;
+    mine[el.dataset.m] = el.dataset.m === 'header' ? Math.max(1, Number(el.value) || 1) : el.value;
+    if (el.dataset.m === 'head') { const had = document.querySelectorAll('[data-role]').length; guessRoles(); saveMine(); if (headCols().length && !had || !headCols().length && had) redrawPanel(el); else { redrawRoles(); refreshOwn(); } return; }
+    saveMine(); refreshOwn();
+  });
+  document.addEventListener('change', e => {
+    const el = e.target; if (!el.dataset) return;
+    if (el.dataset.role) { mine.roles[el.dataset.role] = el.value; saveMine(); refreshOwn(); return; }
+    if (el.dataset.m && el.tagName === 'SELECT') { mine[el.dataset.m] = el.value; saveMine(); redrawPanel(el); }
+  });
+  function redrawPanel(focus) {
+    const p = $('minePanel'); if (!p) return; const key = focus && (focus.dataset.m || focus.dataset.role);
+    const pos = focus && focus.selectionStart; p.outerHTML = minePanel();
+    $('minePanel').querySelector('.ownread').innerHTML = '<h3>The line that reads your file</h3><div data-own="read">' + codeBox('', 'Reads your file', 'ownread') + '</div>';
+    refreshOwn(); const f = key && document.querySelector('[data-m="' + key + '"]'); if (f) { f.focus(); if (pos != null && f.setSelectionRange) try { f.setSelectionRange(pos, pos); } catch (x) { /* number boxes */ } }
+  }
+  function redrawRoles() { document.querySelectorAll('[data-role]').forEach(s => { const cols = headCols(); s.innerHTML = '<option value="">(none)</option>' + cols.map(c => '<option' + (c === mine.roles[s.dataset.role] ? ' selected' : '') + '>' + esc(c) + '</option>').join(''); }); }
   $('pdv').textContent = O.pandas;
   window.addEventListener('hashchange', route);
   route();

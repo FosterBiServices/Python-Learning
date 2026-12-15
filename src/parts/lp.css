@@ -63,3 +63,16 @@ ul.learn{margin:0;padding-left:20px;line-height:1.6}
 @media (max-width:560px){.lhead h2{font-size:22px}.card{padding:14px}}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .qnote{font-size:13px;color:var(--muted);margin:0}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px}
+.mine label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500;min-width:0}
+.mine label.wide{grid-column:1/-1}
+.mine .hint{font-weight:400;color:var(--muted);font-size:12.5px}
+.mine input,.mine select,.mine textarea{font:inherit;font-weight:400;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);min-width:0}
+.mine textarea{font-family:var(--mono);font-size:13px}
+.mine input[type=number]{max-width:90px}
+.ownread{display:flex;flex-direction:column;gap:6px}
+.ownread h3{margin:6px 0 0}
+.msg.info{background:var(--info-soft);color:var(--info)}
+.msg.info a{color:inherit}
+.mono{font-family:var(--mono);font-size:.92em}
+.mine label.wide input{width:100%;max-width:640px}

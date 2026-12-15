@@ -382,6 +382,19 @@ ul.learn{margin:0;padding-left:20px;line-height:1.6}
 @media (max-width:560px){.lhead h2{font-size:22px}.card{padding:14px}}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .qnote{font-size:13px;color:var(--muted);margin:0}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px}
+.mine label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500;min-width:0}
+.mine label.wide{grid-column:1/-1}
+.mine .hint{font-weight:400;color:var(--muted);font-size:12.5px}
+.mine input,.mine select,.mine textarea{font:inherit;font-weight:400;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);min-width:0}
+.mine textarea{font-family:var(--mono);font-size:13px}
+.mine input[type=number]{max-width:90px}
+.ownread{display:flex;flex-direction:column;gap:6px}
+.ownread h3{margin:6px 0 0}
+.msg.info{background:var(--info-soft);color:var(--info)}
+.msg.info a{color:inherit}
+.mono{font-family:var(--mono);font-size:.92em}
+.mine label.wide input{width:100%;max-width:640px}
 </style>
 </head>
 <body>
@@ -441,6 +454,89 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   const L = [];
 
   L.push({
+    id: 'r1', level: 'basic', title: 'Bring in your own data', minutes: 25, files: ['orders.csv', 'orders.xlsx'],
+    learn: ['Where Python looks for a file, and how to give it the full path', 'Reading a CSV and an Excel sheet into a table (a DataFrame)', 'The errors you’ll meet first, and what each one means'],
+    why: 'Everything else starts with your data in Python. The first hour usually goes on getting a file to open: the wrong folder, a Windows path, a sheet with a title above the columns. Once your own file is in, every lesson after this one has a part that runs on it.',
+    steps: [
+      { title: 'Where is Python looking?', text: 'A file name on its own, like "orders.csv", means “in the folder Python is working in”. os.getcwd() (get current working directory) shows which folder that is. In Jupyter it’s the folder the notebook is saved in.', code: R`import os
+print(os.getcwd())`, varies: 'C:\\Users\\you\\Documents\\python-lessons' },
+      { title: 'Read a CSV in that folder', text: 'pandas is the library for tables; pd is its usual short name. read_csv reads the file into a DataFrame. shape is (rows, columns): the quickest check that it worked.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.shape)
+print(orders.head(3))` },
+      { title: 'Windows paths and the backslash trap', text: 'In Python text, a backslash starts a special character: \\n is a new line and \\t a tab. So a Windows path can turn into something else. Put an r before the quotes (a raw string) and backslashes stay backslashes. Forward slashes work on Windows too.', code: R`print("C:\new_data\table.csv")
+print(r"C:\new_data\table.csv")
+print("C:/new_data/table.csv")` },
+      { title: 'Check the file is there', text: 'Path from pathlib joins folder and file names for you. exists() says whether the file is really there, before pandas fails on it.', code: R`from pathlib import Path
+
+folder = Path(".")
+print((folder / "orders.csv").exists())
+print((folder / "ordrs.csv").exists())` },
+      { title: 'An Excel sheet', text: 'read_excel reads one sheet. sheet_name picks it. Exports often have a title above the column names: header says which row holds them, counting from 0, so header=2 means row 3 in Excel.', code: R`orders_x = pd.read_excel("orders.xlsx", sheet_name="Orders", header=2)
+print(orders_x.shape)
+print(list(orders_x.columns))
+customers = pd.read_excel("orders.xlsx", sheet_name="Customers")
+print(customers.shape)` },
+      { title: 'File not found', text: 'The most common first error. Check the spelling, the extension and the folder from step 1. The last line names the file Python looked for.', code: R`pd.read_csv("ordrs.csv")`, error: true },
+      { title: 'The wrong separator', text: 'No error, but everything lands in one column. If shape says 1 column, the file uses another separator: try sep=";" or sep="\\t". (A UnicodeDecodeError means another kind of problem: try encoding="cp1252", the usual Windows encoding.)', code: R`wrong = pd.read_csv("orders.csv", sep=";")
+print(wrong.shape)
+print(wrong.columns[0])` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(pd.read_excel("orders.xlsx", sheet_name="Customers").shape)`, answer: '(5, 4)', wrong: ['(4, 5)', '(6, 4)', '(5, 6)'], explain: 'Five customers (the header row isn’t counted) and four columns.' },
+      { q: 'What does this print?', code: R`print(pd.read_excel("orders.xlsx", sheet_name="Orders").columns[0])`, answer: 'Orders export', wrong: ['order_id', 'Orders', 'Unnamed: 0'], explain: 'Without header=2, pandas takes the first row, the title, as the column names.' },
+      { q: 'What does this print?', code: R`print(r"C:\temp" == "C:\\temp")`, answer: 'True', wrong: ['False', 'An error', 'C:\\temp'], explain: 'Two ways to write the same text: a raw string, or a doubled backslash.' }
+    ],
+    exercise: { task: 'Read the Orders sheet of orders.xlsx so the column names are right, and print its shape and its first column name.', start: R`import pandas as pd
+
+`, hint: 'read_excel with sheet_name="Orders". The column names are on row 3 in Excel, which is header=2.', solution: R`import pandas as pd
+
+orders = pd.read_excel("orders.xlsx", sheet_name="Orders", header=2)
+print(orders.shape)
+print(orders.columns[0])` },
+    own: { text: 'Set up your file in “Your data” above, then run this: it reads your file and shows its size and first rows. If it fails, the last line of the error tells you which of the problems above it is.', code: '{READ}\nprint(df.shape)\nprint(df.head())' },
+    mistakes: ['A plain Windows path in quotes: \\n or \\t inside it turns into a new line or a tab. Use r"…" or forward slashes.', 'A file name without the folder when the file isn’t where Python is looking.', 'Reading a sheet with a title above the columns without header=: the title becomes the column name.', 'Not checking shape: one column means the wrong separator.'],
+    done: 'You can read your own CSV or Excel file into pandas, wherever it is, and you know the first errors and their fixes.'
+  });
+
+  L.push({
+    id: 'b6', level: 'basic', title: 'Look at a table', minutes: 25, files: ['orders.csv', 'customers.csv'],
+    learn: ['Shape, first rows and columns', 'dtypes: what pandas made of each column', 'A column is a Series: sum, count, value_counts'],
+    why: 'Before you change anything, look. Most mistakes later (a wrong total, a merge that finds nothing) were visible in the first five minutes: a column read as text, a value with a space after it.',
+    steps: [
+      { title: 'Read the file', text: 'As in lesson 1: read the file into a DataFrame, then check its shape (rows, columns).', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.shape)` },
+      { title: 'The first rows', text: 'head(n) shows the first n rows. The numbers on the left are the index: pandas’ own row labels, starting at 0. NaN means a missing value.', code: R`print(orders.head(5))` },
+      { title: 'Columns and their types', text: 'dtypes shows what pandas made of each column. int64 is whole numbers, float64 decimals, object (or str in pandas 3) means text. amount is float64 even though the file had N/A in it: pandas turned that into NaN.', code: R`print(list(orders.columns))
+print(orders.dtypes)` },
+      { title: 'A column is a Series', text: 'orders["amount"] is one column. Its methods work on every value at once: no loop needed. sum() skips missing values; value_counts() counts each distinct value.', code: R`print(orders["amount"].sum())
+print(orders["status"].value_counts())` },
+      { title: 'Look for surprises', text: 'unique() lists the distinct values. Look closely: "East " with a space and "shipped" in small letters are different values to pandas.', code: R`print(orders["region"].unique().tolist())
+print(orders["status"].unique().tolist())
+print(orders["region"].nunique(), "regions")` }
+    ],
+    quiz: [
+      { q: 'How many rows and columns does orders.csv have?', code: R`print(orders.shape)`, answer: '(10, 6)', wrong: ['(6, 10)', '(11, 6)', '10'], explain: 'shape is (rows, columns); the header row isn’t counted.' },
+      { q: 'How many different regions does pandas count?', code: R`print(orders["region"].nunique())`, answer: '5', wrong: ['4', '3', '10'], explain: 'East, West, North, South, and "East " with a space after it: pandas counts it as a fifth region.' },
+      { q: 'How many orders have status "Shipped" exactly?', code: R`print((orders["status"] == "Shipped").sum())`, answer: '4', wrong: ['5', '3', '10'], explain: 'Order 1005 is "shipped" in small letters, so it doesn’t match.' }
+    ],
+    exercise: { task: 'Read customers.csv. Print how many rows it has, then how many customers are in each tier.', start: R`import pandas as pd
+
+customers = pd.read_csv("customers.csv")
+`, hint: 'len(customers) is the number of rows. customers["tier"].value_counts() counts each tier.', solution: R`import pandas as pd
+
+customers = pd.read_csv("customers.csv")
+print(len(customers))
+print(customers["tier"].value_counts())` },
+    own: { text: "Look at your own table the same way: the types pandas chose, and the values in your category column. Look for spellings that should be the same.", code: "{READ}\nprint(df.dtypes)\nprint(df[{CAT}].value_counts())\nprint(df[{CAT}].unique().tolist()[:20])" },
+    mistakes: ['Not looking at dtypes: an amount column read as text won’t add up.', 'Trusting that a value is clean: print unique() for the columns you group or match on.', 'Thinking NaN is zero: it means missing, and sum() just skips it.'],
+    done: 'You can read a file, look at its shape, columns and types, and spot odd values.'
+  });
+
+  L.push({
     id: 'b1', level: 'basic', title: 'Values and types', minutes: 15,
     learn: ['The five kinds of value you’ll meet most: whole numbers, decimals, text, true/false and None', 'Why "1001" (text) and 1001 (a number) are not equal', 'How to convert from one type to another, and what happens when you can’t'],
     why: 'Almost every data problem starts here. Files arrive as text, so a column of ids or amounts can look like numbers and still be text. Knowing which type you have is how you avoid totals that join text together, or keys that never match.',
@@ -458,7 +554,7 @@ print("10" + "5", 10 + 5)` },
       { title: 'Converting between types', text: 'int(), float() and str() convert a value. They work when the text really is a number.', code: R`print(float("80.50"))
 print(int("42") + 1)
 print(str(1001) + "-A")` },
-      { title: 'When a conversion fails', text: 'Text that isn’t a number stops the program with an error. The last line of the error says what went wrong: read it first. (Lesson 9 shows how to convert a whole column without stopping.)', code: R`int("N/A")`, error: true },
+      { title: 'When a conversion fails', text: 'Text that isn’t a number stops the program with an error. The last line of the error says what went wrong: read it first. (The lesson Converting types safely shows how to convert a whole column without stopping.)', code: R`int("N/A")`, error: true },
       { title: 'Decimals aren’t exact', text: 'Computers store decimals in binary, so some can’t be stored exactly. Round money before you show it or compare it.', code: R`print(0.1 + 0.2)
 print(round(0.1 + 0.2, 2))
 print(round(0.1 + 0.2, 2) == 0.3)` },
@@ -479,6 +575,7 @@ price = "19.99"
 price = "19.99"
 total = int(qty) * float(price)
 print(round(total, 2))` },
+    own: { text: "Which of your columns did pandas read as text (object, or str in pandas 3)? An amount or a date read as text is the first thing to fix.", code: "{READ}\nprint(df.dtypes)\nprint(df[{NUM}].dtype)\nprint(df[{ID}].head().tolist())   # are your ids numbers or text? leading zeros?" },
     mistakes: ['Comparing text with a number ("1001" == 1001): it’s just False, no error, so a check quietly fails.', 'Adding text: "10" + "5" is "105".', 'Comparing decimals exactly: round them first.', 'Treating None as 0: None means there is no value at all.'],
     done: 'You can tell what type a value is, convert it, and spot the text-versus-number problem before it bites.'
   });
@@ -525,6 +622,7 @@ print(len(d))`, answer: '2', wrong: ['1', '3', 'An error'], explain: 'Setting a 
 columns.append("region")
 print(len(columns))
 print("amount" in columns)` },
+    own: { text: "Your columns as a list, a check that the ones you need are there, and one row as a dictionary.", code: "{READ}\ncolumns = list(df.columns)\nprint(len(columns), \"columns\")\nneeded = [{ID}, {NUM}]\nprint(\"Missing:\", [c for c in needed if c not in columns])\nfirst_row = df.iloc[0].to_dict()   # one row as a dictionary\nprint(first_row)" },
     mistakes: ['Counting from 1: the first item is [0].', 'Looking up a key that may be missing with [ ]: use get().', 'Changing a list inside a loop over the same list.'],
     done: 'You can hold columns in a list, settings in a dictionary, and check something is there before you use it.'
   });
@@ -532,7 +630,7 @@ print("amount" in columns)` },
   L.push({
     id: 'b3', level: 'basic', title: 'Loops and conditions', minutes: 20,
     learn: ['for: do the same thing for every item in a list', 'if / elif / else: do different things depending on a value', 'Counting and adding up inside a loop'],
-    why: 'Loading every table in a list, checking every file in a folder, retrying a call: all loops. In pandas you rarely loop over rows (a whole column changes at once, lesson 7), but you loop over files, tables and columns all the time.',
+    why: 'Loading every table in a list, checking every file in a folder, retrying a call: all loops. In pandas you rarely loop over rows (a whole column changes at once: see Choosing columns and filtering rows), but you loop over files, tables and columns all the time.',
     steps: [
       { title: 'for: once per item', text: 'The indented lines run once for every item, with the name (table) holding the current item. Indentation (4 spaces) is how Python knows which lines are inside the loop.', code: R`tables = ["orders", "customers", "products"]
 for table in tables:
@@ -591,6 +689,7 @@ for s in statuses:
     if s == "Shipped":
         shipped += 1
 print(shipped)` },
+    own: { text: "A loop over your columns: which ones have missing values, and how many.", code: "{READ}\nfor col in df.columns:\n    missing = df[col].isna().sum()\n    if missing > 0:\n        print(col, \"has\", missing, \"missing value(s)\")\nprint(\"Checked\", len(df.columns), \"columns\")" },
     mistakes: ['Wrong indentation: a line not indented runs once, after the loop.', 'Using = (set) instead of == (compare) in an if.', 'Forgetting to start the counter at 0 before the loop.', 'Looping over pandas rows one by one: slow and rarely needed.'],
     done: 'You can repeat work for a list of things, choose what to do with if, and count as you go.'
   });
@@ -615,7 +714,7 @@ print(add_tax(80.5, rate=0.05))` },
 
 result = clean("  East ")
 print(result)` },
-      { title: 'A function you’ll reuse', text: 'One function to tidy column names, used in a loop. Each line of the function does one small thing (lesson 5 explains them).', code: R`def clean_column_name(name):
+      { title: 'A function you’ll reuse', text: 'One function to tidy column names, used in a loop. Each line of the function does one small thing (Working with text explains them).', code: R`def clean_column_name(name):
     """ "Order ID " -> "order_id" """
     return name.strip().lower().replace(" ", "_")
 
@@ -652,6 +751,7 @@ print(pct(3, 8))
     return round(part / whole * 100, 1)
 
 print(pct(3, 8))` },
+    own: { text: "Your column names, tidied by a function you wrote. (After this, use the new names in your code.)", code: "{READ}\n\ndef clean_column_name(name):\n    \"\"\" \"Order ID \" -> \"order_id\" \"\"\"\n    return str(name).strip().lower().replace(\" \", \"_\")\n\ndf.columns = [clean_column_name(c) for c in df.columns]\nprint(list(df.columns))" },
     mistakes: ['Printing instead of returning: the caller gets None.', 'Forgetting the brackets: add_tax is the function, add_tax(100) runs it.', 'A function that does five things: split it so each part can be checked.'],
     done: 'You can wrap code in a function with inputs and a result, and reuse it.'
   });
@@ -697,43 +797,9 @@ print(f"{n} rows")`, answer: '3 rows', wrong: ['{n} rows', 'n rows', 'An error']
 `, hint: 'strip() the outside spaces, lower() it, replace() the " ($)" with nothing, then replace the remaining space with _.', solution: R`header = " Total Amount ($) "
 clean = header.strip().lower().replace(" ($)", "").replace(" ", "_")
 print(clean)` },
+    own: { text: "Your category column, cleaned: how many values have spaces around them, and how the counts change once spaces and capitals are gone.", code: "{READ}\ntext = df[{CAT}].astype(str)\nprint((text != text.str.strip()).sum(), \"value(s) with spaces around them\")\nprint(text.value_counts().head(10))\nprint(text.str.strip().str.lower().value_counts().head(10))" },
     mistakes: ['Expecting a method to change the original: name.strip() returns a new value; assign it (name = name.strip()).', 'Comparing text without cleaning it first.', 'Forgetting the f in an f-string: you get {n} printed.'],
     done: 'You can clean text, compare it safely, and build messages with f-strings.'
-  });
-
-  L.push({
-    id: 'b6', level: 'basic', title: 'A first look at data with pandas', minutes: 25, files: ['orders.csv', 'customers.csv'],
-    learn: ['Reading a CSV into a DataFrame', 'Looking at it: shape, head, columns, dtypes', 'A column is a Series: sum, count, value_counts'],
-    why: 'Before you change anything, look. Most mistakes later (a wrong total, a merge that finds nothing) were visible in the first five minutes: a column read as text, a value with a space after it.',
-    steps: [
-      { title: 'Read the file', text: 'pandas is the library for tables in Python; pd is the usual short name. read_csv reads the file into a DataFrame (a table). shape is (rows, columns).', code: R`import pandas as pd
-
-orders = pd.read_csv("orders.csv")
-print(orders.shape)` },
-      { title: 'The first rows', text: 'head(n) shows the first n rows. The numbers on the left are the index: pandas’ own row labels, starting at 0. NaN means a missing value.', code: R`print(orders.head(5))` },
-      { title: 'Columns and their types', text: 'dtypes shows what pandas made of each column. int64 is whole numbers, float64 decimals, object (or str in pandas 3) means text. amount is float64 even though the file had N/A in it: pandas turned that into NaN.', code: R`print(list(orders.columns))
-print(orders.dtypes)` },
-      { title: 'A column is a Series', text: 'orders["amount"] is one column. Its methods work on every value at once: no loop needed. sum() skips missing values; value_counts() counts each distinct value.', code: R`print(orders["amount"].sum())
-print(orders["status"].value_counts())` },
-      { title: 'Look for surprises', text: 'unique() lists the distinct values. Look closely: "East " with a space and "shipped" in small letters are different values to pandas.', code: R`print(orders["region"].unique().tolist())
-print(orders["status"].unique().tolist())
-print(orders["region"].nunique(), "regions")` }
-    ],
-    quiz: [
-      { q: 'How many rows and columns does orders.csv have?', code: R`print(orders.shape)`, answer: '(10, 6)', wrong: ['(6, 10)', '(11, 6)', '10'], explain: 'shape is (rows, columns); the header row isn’t counted.' },
-      { q: 'How many different regions does pandas count?', code: R`print(orders["region"].nunique())`, answer: '5', wrong: ['4', '3', '10'], explain: 'East, West, North, South, and "East " with a space after it: pandas counts it as a fifth region.' },
-      { q: 'How many orders have status "Shipped" exactly?', code: R`print((orders["status"] == "Shipped").sum())`, answer: '4', wrong: ['5', '3', '10'], explain: 'Order 1005 is "shipped" in small letters, so it doesn’t match.' }
-    ],
-    exercise: { task: 'Read customers.csv. Print how many rows it has, then how many customers are in each tier.', start: R`import pandas as pd
-
-customers = pd.read_csv("customers.csv")
-`, hint: 'len(customers) is the number of rows. customers["tier"].value_counts() counts each tier.', solution: R`import pandas as pd
-
-customers = pd.read_csv("customers.csv")
-print(len(customers))
-print(customers["tier"].value_counts())` },
-    mistakes: ['Not looking at dtypes: an amount column read as text won’t add up.', 'Trusting that a value is clean: print unique() for the columns you group or match on.', 'Thinking NaN is zero: it means missing, and sum() just skips it.'],
-    done: 'You can read a file, look at its shape, columns and types, and spot odd values.'
   });
 
   L.push({
@@ -750,7 +816,7 @@ print(small.head(3))` },
 print(is_big.tolist())
 big = orders[is_big]
 print(big[["order_id", "amount"]])` },
-      { title: 'Two conditions: & and |', text: '& means both, | means either. Each condition needs its own brackets. Order 1007 is missing here: its region is "East " with a space (lesson 5).', code: R`east_big = orders[(orders["region"] == "East") & (orders["amount"] >= 100)]
+      { title: 'Two conditions: & and |', text: '& means both, | means either. Each condition needs its own brackets. Order 1007 is missing here: its region is "East " with a space (see Working with text).', code: R`east_big = orders[(orders["region"] == "East") & (orders["amount"] >= 100)]
 print(east_big["order_id"].tolist())
 print(len(east_big), "rows")` },
       { title: 'and/or don’t work on columns', text: 'Python’s own and / or ask “is this whole column true?”, which has no answer, so pandas stops with an error. Use & and | with brackets.', code: R`orders[orders["region"] == "East" and orders["amount"] >= 100]`, error: true },
@@ -771,6 +837,7 @@ orders = pd.read_csv("orders.csv")
 orders = pd.read_csv("orders.csv")
 west = orders[(orders["region"] == "West") & (orders["amount"] > 50)]
 print(west["order_id"].tolist())` },
+    own: { text: "Filter your own table: rows above the middle value of your number column, and the rows for one value of your category.", code: "{READ}\nbig = df[df[{NUM}] > df[{NUM}].median()]\nprint(len(big), \"rows above the median of\", {NUM})\nfirst_value = df[{CAT}].dropna().iloc[0]\nprint(first_value, \":\", len(df[df[{CAT}] == first_value]), \"rows\")" },
     mistakes: ['and / or instead of & / | (an error), or & without brackets around each condition (a confusing error).', 'Single brackets for several columns: orders["a", "b"] fails; use orders[["a", "b"]].', 'Forgetting that missing values never pass a comparison.', 'Changing a filtered copy and expecting the original to change.'],
     done: 'You can keep the columns and rows you need, and check how many a filter kept.'
   });
@@ -812,6 +879,7 @@ orders = pd.read_csv("orders.csv")
 orders = pd.read_csv("orders.csv")
 missing_open = orders[orders["amount"].isna() & (orders["status"] == "Open")]
 print(missing_open["order_id"].tolist())` },
+    own: { text: "What’s missing in your file, and which words pandas would have turned into missing for you.", code: "{READ}\nprint(df.isna().sum())\n\n{READ_RAW}\nfor col in raw.columns:\n    words = raw[col].astype(str).str.strip().str.upper()\n    n = words.isin([\"N/A\", \"NA\", \"NULL\", \"NONE\", \"NAN\", \"-\"]).sum()\n    if n:\n        print(col, \":\", n, \"placeholder value(s) in the file\")" },
     mistakes: ['Trusting the default read: "N/A", "NA", "null" and a few others silently become missing.', 'Testing with == NaN: it’s always False.', 'Filling with 0 without thinking: it changes averages and counts.', 'Forgetting that the average only covers values that are there.'],
     done: 'You can find missing values, see what the file really held, and choose how to treat them.'
   });
@@ -835,6 +903,80 @@ print(missing_open["order_id"].tolist())` },
  "pandas": "2.2.3",
  "pandas3": "3.0.5",
  "lessons": {
+  "r1": {
+   "steps": [
+    {
+     "out": "C:\\Users\\you\\Documents\\python-lessons",
+     "varies": true
+    },
+    {
+     "out": "(10, 6)\n   order_id customer_id  order_date  amount   status region\n0      1001         C01  2026-01-05   250.0  Shipped   East\n1      1002         C02  2026-01-06    80.5     Open   West\n2      1003         C01  2026-01-09  1200.0  Shipped   East"
+    },
+    {
+     "out": "C:\new_data\table.csv\nC:\\new_data\\table.csv\nC:/new_data/table.csv"
+    },
+    {
+     "out": "True\nFalse"
+    },
+    {
+     "out": "(10, 6)\n['order_id', 'customer_id', 'order_date', 'amount', 'status', 'region']\n(5, 4)"
+    },
+    {
+     "out": "FileNotFoundError: [Errno 2] No such file or directory: 'ordrs.csv'"
+    },
+    {
+     "out": "(10, 1)\norder_id,customer_id,order_date,amount,status,region"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "(5, 4)"
+    },
+    {
+     "out": "Orders export"
+    },
+    {
+     "out": "True"
+    }
+   ],
+   "exercise": {
+    "out": "(10, 6)\norder_id"
+   }
+  },
+  "b6": {
+   "steps": [
+    {
+     "out": "(10, 6)"
+    },
+    {
+     "out": "   order_id customer_id  order_date  amount   status region\n0      1001         C01  2026-01-05   250.0  Shipped   East\n1      1002         C02  2026-01-06    80.5     Open   West\n2      1003         C01  2026-01-09  1200.0  Shipped   East\n3      1004         C03  2026-01-10     NaN     Open  North\n4      1005         C04  2026-01-12    45.0  shipped   West"
+    },
+    {
+     "out": "['order_id', 'customer_id', 'order_date', 'amount', 'status', 'region']\norder_id         int64\ncustomer_id     object\norder_date      object\namount         float64\nstatus          object\nregion          object\ndtype: object",
+     "out3": "['order_id', 'customer_id', 'order_date', 'amount', 'status', 'region']\norder_id         int64\ncustomer_id        str\norder_date         str\namount         float64\nstatus             str\nregion             str\ndtype: object"
+    },
+    {
+     "out": "2640.74\nstatus\nShipped      4\nOpen         4\nshipped      1\nCancelled    1\nName: count, dtype: int64"
+    },
+    {
+     "out": "['East', 'West', 'North', 'East ', 'South']\n['Shipped', 'Open', 'shipped', 'Cancelled']\n5 regions"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "(10, 6)"
+    },
+    {
+     "out": "5"
+    },
+    {
+     "out": "4"
+    }
+   ],
+   "exercise": {
+    "out": "5\ntier\nGold      2\nSilver    2\nBronze    1\nName: count, dtype: int64"
+   }
+  },
   "b1": {
    "steps": [
     {
@@ -1003,40 +1145,6 @@ print(missing_open["order_id"].tolist())` },
     "out": "total_amount"
    }
   },
-  "b6": {
-   "steps": [
-    {
-     "out": "(10, 6)"
-    },
-    {
-     "out": "   order_id customer_id  order_date  amount   status region\n0      1001         C01  2026-01-05   250.0  Shipped   East\n1      1002         C02  2026-01-06    80.5     Open   West\n2      1003         C01  2026-01-09  1200.0  Shipped   East\n3      1004         C03  2026-01-10     NaN     Open  North\n4      1005         C04  2026-01-12    45.0  shipped   West"
-    },
-    {
-     "out": "['order_id', 'customer_id', 'order_date', 'amount', 'status', 'region']\norder_id         int64\ncustomer_id     object\norder_date      object\namount         float64\nstatus          object\nregion          object\ndtype: object",
-     "out3": "['order_id', 'customer_id', 'order_date', 'amount', 'status', 'region']\norder_id         int64\ncustomer_id        str\norder_date         str\namount         float64\nstatus             str\nregion             str\ndtype: object"
-    },
-    {
-     "out": "2640.74\nstatus\nShipped      4\nOpen         4\nshipped      1\nCancelled    1\nName: count, dtype: int64"
-    },
-    {
-     "out": "['East', 'West', 'North', 'East ', 'South']\n['Shipped', 'Open', 'shipped', 'Cancelled']\n5 regions"
-    }
-   ],
-   "quiz": [
-    {
-     "out": "(10, 6)"
-    },
-    {
-     "out": "5"
-    },
-    {
-     "out": "4"
-    }
-   ],
-   "exercise": {
-    "out": "5\ntier\nGold      2\nSilver    2\nBronze    1\nName: count, dtype: int64"
-   }
-  },
   "b7": {
    "steps": [
     {
@@ -1104,6 +1212,9 @@ print(missing_open["order_id"].tolist())` },
     "out": "[1004]"
    }
   }
+ },
+ "files": {
+  "orders.xlsx": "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"
  }
 }; if (typeof module !== "undefined") module.exports = root.LP_OUT; })(typeof window !== "undefined" ? window : globalThis);
 
@@ -1120,6 +1231,48 @@ print(missing_open["order_id"].tolist())` },
   const load = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const keep = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) { /* private mode: progress isn't kept */ } };
   let done = new Set(load('done', []).filter(x => typeof x === 'string'));
+
+  /* ---------- your data: the learner's own file, saved in this browser only (path, column names, roles; never the data) ---------- */
+  const MINE0 = { kind: 'csv', path: '', sheet: '', sep: ',', header: 1, encoding: '', head: '', roles: { id: '', cat: '', num: '', date: '' } };
+  const m0 = load('mine', {}); let mine = Object.assign({}, MINE0, m0 && typeof m0 === 'object' ? m0 : {}); mine.roles = Object.assign({}, MINE0.roles, mine.roles || {});
+  const ROLES = [['id', 'An id or key column', /(^|_|\s)(id|no|nbr|number|code|key)$|^id/i], ['cat', 'A category to group by', /status|region|type|category|tier|segment|group|state|country|department|name/i], ['num', 'A number column', /amount|price|qty|quantity|total|value|cost|sales|revenue|units|count/i], ['date', 'A date column', /date|time|_at$|_on$|day|month/i]];
+  const SEPS = [[',', 'Comma ,'], [';', 'Semicolon ;'], ['\\t', 'Tab'], ['|', 'Pipe |']];
+  function headCols() {
+    const line = String(mine.head || '').replace(/^\uFEFF/, '').split(/\r?\n/).find(x => x.trim()) || '';
+    const sep = line.indexOf('\t') >= 0 ? '\t' : [',', ';', '|'].sort((a, b) => line.split(b).length - line.split(a).length)[0];
+    return line.split(sep).map(c => c.trim().replace(/^"|"$/g, '')).filter(Boolean);
+  }
+  function guessRoles() {
+    const cols = headCols(), used = new Set();
+    ROLES.forEach(([k, , rx]) => { if (mine.roles[k] && cols.indexOf(mine.roles[k]) >= 0) { used.add(mine.roles[k]); return; } const c = cols.find(x => rx.test(x) && !used.has(x)); mine.roles[k] = c || ''; if (c) used.add(c); });
+  }
+  const pyStr = v => JSON.stringify(String(v));
+  const pathLit = p => { const t = String(p || '').trim().replace(/^["']|["']$/g, '').replace(/[\\/]+$/, ''); return t ? (/["\n]/.test(t) ? pyStr(t) : 'r"' + t + '"') : '"' + (mine.kind === 'excel' ? 'your_file.xlsx' : mine.kind === 'parquet' ? 'your_file.parquet' : 'your_file.csv') + '"'; };
+  function readLine(name, raw) {
+    const h = Number(mine.header) > 1 ? ', header=' + (Number(mine.header) - 1) : '', P = pathLit(mine.path);
+    if (mine.kind === 'parquet') return raw ? name + ' = df.astype("string").fillna("")   # Parquet keeps real empties: no words to look for' : name + ' = pd.read_parquet(' + P + ')';
+    if (mine.kind === 'excel') return name + ' = pd.read_excel(' + P + (mine.sheet.trim() ? ', sheet_name=' + pyStr(mine.sheet.trim()) : '') + h + (raw ? ', keep_default_na=False' : '') + ')';
+    return name + ' = pd.read_csv(' + P + (mine.sep && mine.sep !== ',' ? ', sep=' + (mine.sep === '\\t' ? '"\\t"' : pyStr(mine.sep)) : '') + h + (mine.encoding ? ', encoding=' + pyStr(mine.encoding) : '') + (raw ? ', keep_default_na=False' : '') + ')';
+  }
+  const colTok = k => (mine.roles[k] ? pyStr(mine.roles[k]) : '"your_' + { id: 'id', cat: 'category', num: 'number', date: 'date' }[k] + '_column"');
+  const ownCode = tpl => tpl.replace('{READ}', 'import pandas as pd\n\n' + readLine('df')).replace('{READ_RAW}', readLine('raw', true)).replace(/\{ID\}/g, colTok('id')).replace(/\{CAT\}/g, colTok('cat')).replace(/\{NUM\}/g, colTok('num')).replace(/\{DATE\}/g, colTok('date'));
+  function minePanel() {
+    const cols = headCols(), opt = (v, list) => list.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
+    return '<section class="card mine" id="minePanel" aria-labelledby="h-mine"><h2 id="h-mine">Your data</h2><p>Tell the page about one of your own files. It writes the code that reads it, and every lesson gets a “Try it on your data” part that uses it. Only the path and column names are kept, in this browser; your data never leaves your computer.</p>'
+      + '<div class="mgrid"><label>File type<select data-m="kind">' + opt(mine.kind, [['csv', 'CSV or text file'], ['excel', 'Excel workbook (.xlsx)'], ['parquet', 'Parquet']]) + '</select></label>'
+      + '<label class="wide">Where the file is <span class="hint">the full path, or just the name if it’s next to your notebook</span><input type="text" data-m="path" value="' + esc(mine.path) + '" placeholder="C:\\Data\\sales.csv" spellcheck="false" autocomplete="off"></label>'
+      + (mine.kind === 'excel' ? '<label>Sheet <span class="hint">empty = the first</span><input type="text" data-m="sheet" value="' + esc(mine.sheet) + '" placeholder="Sheet1" spellcheck="false"></label>' : '')
+      + (mine.kind === 'csv' ? '<label>Separator<select data-m="sep">' + opt(mine.sep, SEPS) + '</select></label><label>Text encoding<select data-m="encoding">' + opt(mine.encoding, [['', 'Standard (UTF-8)'], ['cp1252', 'Windows (cp1252): try if you get UnicodeDecodeError']]) + '</select></label>' : '')
+      + (mine.kind !== 'parquet' ? '<label>Column names are on row <input type="number" min="1" max="100" data-m="header" value="' + esc(mine.header) + '"></label>' : '') + '</div>'
+      + '<label class="wide">Your column names <span class="hint">paste the first row of your file, or print(list(df.columns)) and paste that</span><textarea data-m="head" rows="2" spellcheck="false" placeholder="order_id,customer_id,order_date,amount,status,region">' + esc(mine.head) + '</textarea></label>'
+      + (cols.length ? '<div class="mgrid">' + ROLES.map(([k, label]) => '<label>' + esc(label) + '<select data-role="' + k + '"><option value="">(none)</option>' + cols.map(c => '<option' + (c === mine.roles[k] ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>').join('') + '</div>' : '')
+      + '<div class="ownread"></div></section>';
+  }
+  function refreshOwn() {
+    document.querySelectorAll('[data-own]').forEach(b => { const id = b.dataset.own, l = byId(id), code = id === 'read' ? 'import pandas as pd\n\n' + readLine('df') + '\nprint(df.shape)' : ownCode(l.own.code); copies['own' + id] = code; b.querySelector('pre').innerHTML = hl(code); });
+    document.querySelectorAll('.ownstate').forEach(x => { x.hidden = !!mine.path.trim(); });
+  }
+  function saveMine() { keep('mine', mine); }
   const byId = id => L.find(l => l.id === id), inLevel = lv => L.filter(l => l.level === lv);
   const number = l => L.indexOf(l) + 1;
 
@@ -1128,7 +1281,7 @@ print(missing_open["order_id"].tolist())` },
   const RX = new RegExp('("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\')|(#[^\\n]*)|([rfbRFB]{0,2}"(?:\\\\.|[^"\\\\\\n])*"|[rfbRFB]{0,2}\'(?:\\\\.|[^\'\\\\\\n])*\')|\\b(' + KW + ')\\b|([^#"\'\\w]+|\\w+)', 'g');
   const hl = code => code.replace(RX, (m, doc, com, str, kw) => doc || str ? '<span class="tok-str">' + esc(m) + '</span>' : com ? '<span class="tok-com">' + esc(m) + '</span>' : kw ? '<span class="tok-kw">' + esc(m) + '</span>' : esc(m));
   const codeBox = (code, label, id) => '<div class="code"><div class="cb"><span>' + esc(label || 'Python') + '</span><button type="button" class="btn" data-copy="' + esc(id) + '">Copy</button></div><pre>' + hl(code) + '</pre></div>';
-  const outBox = (o, err) => '<div class="out' + (err ? ' err' : '') + '"><div class="ol">' + (err ? 'You’ll see an error ending with' : 'You should see') + '</div><pre>' + esc(o.out || '(nothing printed)') + '</pre></div>'
+  const outBox = (o, err) => '<div class="out' + (err ? ' err' : '') + '"><div class="ol">' + (err ? 'You’ll see an error ending with' : o.varies ? 'You’ll see your own folder, something like' : 'You should see') + '</div><pre>' + esc(o.out || '(nothing printed)') + '</pre></div>'
     + (o.out3 ? '<details class="v3"><summary>pandas ' + esc(O.pandas3.split('.')[0]) + ' shows this a little differently</summary><pre>' + esc(o.out3) + '</pre></details>' : '');
   const copies = {};
 
@@ -1143,6 +1296,7 @@ print(missing_open["order_id"].tolist())` },
     const cells = [md('# ' + number(l) + '. ' + l.title + '\n\n' + l.why + '\n\nYou’ll learn:\n' + l.learn.map(x => '- ' + x).join('\n') + (l.files ? '\n\nPut ' + l.files.join(' and ') + ' in the same folder as this notebook.' : ''))];
     l.steps.forEach((s, i) => { cells.push(md('## ' + (i + 1) + '. ' + s.title + '\n\n' + s.text + (s.error ? '\n\n*This one stops with an error on purpose.*' : ''))); cells.push(py(s.code)); });
     cells.push(md('## Exercise\n\n' + l.exercise.task + '\n\nHint: ' + l.exercise.hint), py(l.exercise.start.replace(/\n+$/, '')));
+    if (l.own) cells.push(md('## Try it on your data\n\n' + l.own.text), py(ownCode(l.own.code)));
     return JSON.stringify({ cells, metadata: { kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' }, language_info: { name: 'python' } }, nbformat: 4, nbformat_minor: 4 }, null, 1);
   }
 
@@ -1161,8 +1315,9 @@ print(missing_open["order_id"].tolist())` },
       + '<div><b class="n">1</b><p>Open Jupyter (or VS Code, or a Databricks notebook) and put the <b>practice files</b> in the same folder as your notebook.</p></div>'
       + '<div><b class="n">2</b><p>In each lesson, read a step, <b>type or copy the code</b> and run it. Compare what you get with “You should see”.</p></div>'
       + '<div><b class="n">3</b><p>Answer the <b>“What will this print?”</b> questions before you run them, then do the <b>exercise</b> yourself. The hint and solution are there if you need them.</p></div></div>'
-      + '<div class="btnrow">' + Object.keys(D.files).map(f => '<button type="button" class="btn" data-file="' + esc(f) + '">Download ' + esc(f) + '</button>').join('')
+      + '<div class="btnrow">' + Object.keys(D.files).concat(Object.keys(O.files)).map(f => '<button type="button" class="btn" data-file="' + esc(f) + '">Download ' + esc(f) + '</button>').join('')
       + (next ? '<a class="btn primary" href="#/' + next.id + '">' + (done.size ? 'Continue: ' : 'Start: ') + number(next) + '. ' + esc(next.title) + '</a>' : '') + '</div></section>'
+      + '<section class="card"><h2>Your data</h2><p>' + (mine.path.trim() ? 'Lessons use <span class="mono">' + esc(mine.path) + '</span> in their “Try it on your data” parts. <a href="#/r1">Change it in lesson 1</a>.' : 'Bring in one of your own files in <a href="#/r1">lesson 1</a>, and every lesson gets a part that runs on it.') + '</p></section>'
       + '<div class="levels">' + L.LEVELS.map(level).join('') + '</div>';
   }
 
@@ -1190,12 +1345,18 @@ print(missing_open["order_id"].tolist())` },
       + '<div class="btnrow"><button type="button" class="btn primary" id="compare">Compare</button><button type="button" class="btn" id="hint" aria-expanded="false">Show a hint</button><button type="button" class="btn" id="sol" aria-expanded="false">Show the solution</button></div>'
       + '<div id="exMsg" aria-live="polite"></div><div class="reveal" id="hintBox" hidden><p><b>Hint:</b> ' + esc(l.exercise.hint) + '</p></div>'
       + '<div class="reveal" id="solBox" hidden>' + codeBox(l.exercise.solution, 'A solution (yours can differ and still be right)', l.id + 'sol') + outBox(o.exercise) + '</div></section>'
+      + (l.id === 'r1' ? minePanel() : '')
+      + (l.own ? '<section class="card own" aria-labelledby="h-own"><h2 id="h-own">Try it on your data</h2><p>' + esc(l.own.text) + ' Your numbers will be your own, so there’s nothing to compare: read what it prints.</p>'
+        + '<p class="msg info ownstate"' + (mine.path.trim() ? ' hidden' : '') + '>' + (l.id === 'r1' ? 'Fill in “Your data” above and this code uses your file.' : 'Set up your file in <a href="#/r1">lesson 1, Your data</a>, and this code uses your file and columns.') + '</p>'
+        + '<div data-own="' + l.id + '">' + codeBox('', 'Your data', 'own' + l.id) + '</div></section>' : '')
       + '<section class="card" aria-labelledby="h-mis"><h2 id="h-mis">Common mistakes</h2><ul class="learn">' + l.mistakes.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'
       + '<h3>Now you can…</h3><p>' + esc(l.done) + '</p></section>'
       + '<nav class="lnav" aria-label="Lessons">' + (prev ? '<a class="btn" href="#/' + prev.id + '">← ' + esc(prev.title) + '</a>' : '<a class="btn" href="#/">← All lessons</a>')
       + '<button type="button" class="btn ' + (done.has(l.id) ? 'done' : '') + '" id="markDone" aria-pressed="' + done.has(l.id) + '">' + (done.has(l.id) ? '✓ Done' : 'Mark as done') + '</button>'
       + (nxt ? '<a class="btn primary" href="#/' + nxt.id + '">' + esc(nxt.title) + ' →</a>' : '<a class="btn primary" href="#/">All lessons</a>') + '</nav>';
 
+    if ($('minePanel')) { $('minePanel').querySelector('.ownread').innerHTML = '<h3>The line that reads your file</h3><div data-own="read">' + codeBox('', 'Reads your file', 'ownread') + '</div>'; }
+    refreshOwn();
     $('hint').onclick = () => { const b = $('hintBox'); b.hidden = !b.hidden; $('hint').setAttribute('aria-expanded', String(!b.hidden)); };
     $('sol').onclick = () => { const b = $('solBox'); b.hidden = !b.hidden; $('sol').setAttribute('aria-expanded', String(!b.hidden)); $('sol').textContent = b.hidden ? 'Show the solution' : 'Hide the solution'; };
     $('compare').onclick = () => {
@@ -1228,10 +1389,28 @@ print(missing_open["order_id"].tolist())` },
     const c = e.target.closest('[data-copy]'), f = e.target.closest('[data-file]'), nb = e.target.closest('[data-nb]'), ch = e.target.closest('[data-check]');
     if (c) { const text = copies[c.dataset.copy]; const ok = () => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy'; }, 1400); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => { c.textContent = 'Select and copy'; }); else c.textContent = 'Select and copy'; }
-    if (f) download(f.dataset.file, D.files[f.dataset.file], 'text/csv');
+    if (f) { const n = f.dataset.file; if (D.files[n]) download(n, D.files[n], 'text/csv'); else { const b = atob(O.files[n]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); download(n, u, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); } }
     if (nb) { const l = byId(nb.dataset.nb); download(String(number(l)).padStart(2, '0') + '_' + l.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '.ipynb', notebook(l), 'application/json'); }
     if (ch) checkQuiz(byId(location.hash.replace(/^#\/?/, '')), Number(ch.dataset.check));
   });
+  document.addEventListener('input', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.m || el.tagName === 'SELECT') return;
+    mine[el.dataset.m] = el.dataset.m === 'header' ? Math.max(1, Number(el.value) || 1) : el.value;
+    if (el.dataset.m === 'head') { const had = document.querySelectorAll('[data-role]').length; guessRoles(); saveMine(); if (headCols().length && !had || !headCols().length && had) redrawPanel(el); else { redrawRoles(); refreshOwn(); } return; }
+    saveMine(); refreshOwn();
+  });
+  document.addEventListener('change', e => {
+    const el = e.target; if (!el.dataset) return;
+    if (el.dataset.role) { mine.roles[el.dataset.role] = el.value; saveMine(); refreshOwn(); return; }
+    if (el.dataset.m && el.tagName === 'SELECT') { mine[el.dataset.m] = el.value; saveMine(); redrawPanel(el); }
+  });
+  function redrawPanel(focus) {
+    const p = $('minePanel'); if (!p) return; const key = focus && (focus.dataset.m || focus.dataset.role);
+    const pos = focus && focus.selectionStart; p.outerHTML = minePanel();
+    $('minePanel').querySelector('.ownread').innerHTML = '<h3>The line that reads your file</h3><div data-own="read">' + codeBox('', 'Reads your file', 'ownread') + '</div>';
+    refreshOwn(); const f = key && document.querySelector('[data-m="' + key + '"]'); if (f) { f.focus(); if (pos != null && f.setSelectionRange) try { f.setSelectionRange(pos, pos); } catch (x) { /* number boxes */ } }
+  }
+  function redrawRoles() { document.querySelectorAll('[data-role]').forEach(s => { const cols = headCols(); s.innerHTML = '<option value="">(none)</option>' + cols.map(c => '<option' + (c === mine.roles[s.dataset.role] ? ' selected' : '') + '>' + esc(c) + '</option>').join(''); }); }
   $('pdv').textContent = O.pandas;
   window.addEventListener('hashchange', route);
   route();

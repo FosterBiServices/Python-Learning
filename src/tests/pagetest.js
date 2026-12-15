@@ -11,13 +11,30 @@ let fails = 0; const ok = (l, c, x) => { console.log((c ? 'ok   ' : 'FAIL ') + l
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errors.push(m.text()); });
   await page.goto(URL0);
   ok('home: three levels and every lesson', (await page.$$('.level')).length === 3 && (await page.$$('.lessons a')).length === L.length);
-  ok('home: start points at lesson 1', /Start: 1\. Values and types/.test(await page.textContent('a.btn.primary')));
+  ok('home: start points at lesson 1', /Start: 1\. Bring in your own data/.test(await page.textContent('a.btn.primary')));
   const dl = async sel => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); const p = await d.path(); return { name: d.suggestedFilename(), text: fs.readFileSync(p, 'utf8') }; };
   const f = await dl('[data-file="orders.csv"]');
   ok('practice file downloads', f.name === 'orders.csv' && /^order_id,customer_id/.test(f.text) && f.text.split('\n').length === 12);
+  const [dx] = await Promise.all([page.waitForEvent('download'), page.click('[data-file="orders.xlsx"]')]);
+  ok('practice workbook downloads as a real .xlsx', dx.suggestedFilename() === 'orders.xlsx' && fs.readFileSync(await dx.path()).slice(0, 2).toString() === 'PK');
+  // your data, in lesson 1
+  await page.click('.lessons a[href="#/r1"]');
+  ok('lesson 1 has the Your data panel and an own-data part waiting for it', await page.isVisible('#minePanel') && await page.isVisible('.ownstate'));
+  await page.selectOption('[data-m=kind]', 'excel');
+  await page.fill('[data-m=path]', 'C:\\Data\\Sales Report.xlsx'); await page.fill('[data-m=sheet]', 'Data'); await page.fill('[data-m=header]', '3');
+  await page.fill('[data-m=head]', 'Order No,Customer,Region,Order Date,Net Amount');
+  const readCode = await page.textContent('[data-own="read"] pre');
+  ok('the read line follows the panel', readCode.includes('df = pd.read_excel(r"C:\\Data\\Sales Report.xlsx", sheet_name="Data", header=2)'), readCode);
+  ok('columns are guessed for each role', (await page.inputValue('[data-role=id]')) === 'Order No' && (await page.inputValue('[data-role=num]')) === 'Net Amount' && (await page.inputValue('[data-role=date]')) === 'Order Date' && (await page.inputValue('[data-role=cat]')) === 'Region');
+  await page.selectOption('[data-role=cat]', 'Customer');
+  ok('the own-data part uses the file now', await page.isHidden('.ownstate') && (await page.textContent('[data-own="r1"] pre')).includes('read_excel(r"C:\\Data'));
+  await page.goto(URL0 + '#/b5'); await page.reload();
+  ok('a later lesson uses your file and your columns, after a reload', /read_excel/.test(await page.textContent('[data-own="b5"] pre')) && /df\["Customer"\]/.test(await page.textContent('[data-own="b5"] pre')));
+  await page.goto(URL0 + '#/');
+  ok('home says which file the lessons use', /Sales Report\.xlsx/.test(await page.textContent('main')));
   // a lesson
   await page.click('.lessons a[href="#/b6"]');
-  ok('lesson opens from the list', /A first look at data with pandas/.test(await page.textContent('.lhead h2')) && /All lessons/.test(await page.textContent('#crumbs')));
+  ok('lesson opens from the list', /Look at a table/.test(await page.textContent('.lhead h2')) && /All lessons/.test(await page.textContent('#crumbs')));
   ok('every step shows its output', (await page.$$('.lstep .out')).length === L.find(l => l.id === 'b6').steps.length);
   ok('a pandas 3 difference is offered where there is one', (await page.$$('.v3')).length === O.lessons.b6.steps.filter(s => s.out3).length && (await page.$$('.v3')).length > 0);
   // a question: wrong, wrong, right
@@ -35,18 +52,18 @@ let fails = 0; const ok = (l, c, x) => { console.log((c ? 'ok   ' : 'FAIL ') + l
   await page.click('#hint'); ok('hint shows on request', await page.isVisible('#hintBox') && (await page.getAttribute('#hint', 'aria-expanded')) === 'true');
   // notebook
   const nb = await dl('[data-nb="b6"]'), j = JSON.parse(nb.text);
-  ok('the lesson downloads as a notebook', nb.name === '06_a_first_look_at_data_with_pandas.ipynb' && j.nbformat === 4 && j.cells.filter(c => c.cell_type === 'code').length === L.find(l => l.id === 'b6').steps.length + 1);
+  ok('the lesson downloads as a notebook, with your data at the end', nb.name === '02_look_at_a_table.ipynb' && j.nbformat === 4 && j.cells.filter(c => c.cell_type === 'code').length === L.find(l => l.id === 'b6').steps.length + 2 && /read_excel/.test(j.cells[j.cells.length - 1].source.join('')));
   // progress
   await page.click('#markDone');
   ok('mark as done', /Done/.test(await page.textContent('#markDone')) && (await page.getAttribute('#markDone', 'aria-pressed')) === 'true');
-  await page.click('.lnav a.btn.primary'); await page.waitForFunction(() => location.hash === '#/b7');
-  ok('next lesson', /Choosing columns/.test(await page.textContent('.lhead h2')));
+  await page.click('.lnav a.btn.primary'); await page.waitForFunction(() => location.hash === '#/b1');
+  ok('next lesson', /Values and types/.test(await page.textContent('.lhead h2')));
   await page.goto(URL0 + '#/'); await page.reload();
-  ok('progress kept after reload', /1 of 7 done/.test(await page.textContent('#lv-basic')) && (await page.$$('.lessons li.done')).length === 1);
+  ok('progress kept after reload', /1 of 8 done/.test(await page.textContent('#lv-basic')) && (await page.$$('.lessons li.done')).length === 1);
   ok('an unknown address shows the home page', (await page.goto(URL0 + '#/nope'), (await page.$$('.level')).length === 3));
   // keyboard: lessons are links
-  await page.focus('.lessons a[href="#/b1"]'); await page.keyboard.press('Enter');
-  ok('keyboard opens a lesson', /Values and types/.test(await page.textContent('.lhead h2')));
+  await page.focus('.lessons a[href="#/b2"]'); await page.keyboard.press('Enter');
+  ok('keyboard opens a lesson', /Lists and dictionaries/.test(await page.textContent('.lhead h2')));
   // 390px and dark mode on every lesson
   await page.setViewportSize({ width: 390, height: 800 });
   for (const l of L) {

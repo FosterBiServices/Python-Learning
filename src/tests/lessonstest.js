@@ -11,11 +11,16 @@ L.forEach(l => {
   ok(l.id + ': every step has a title, text and code', l.steps.every(s => s.title && s.text && s.code));
   ok(l.id + ': answers differ from the wrong options', l.quiz.every(q => q.wrong.length === 3 && new Set([q.answer].concat(q.wrong)).size === 4));
   ok(l.id + ': outputs stored for every step and question', O.lessons[l.id] && O.lessons[l.id].steps.length === l.steps.length && O.lessons[l.id].quiz.length === l.quiz.length);
-  ok(l.id + ': no tabs in the code', !JSON.stringify(l).includes('\\t'));
+  ok(l.id + ': no tab characters in the code', ![].concat(l.steps.map(x => x.code), l.quiz.map(x => x.code), [l.exercise.start, l.exercise.solution]).some(c => c.includes('\t')));
 });
 // a fresh run with whatever python is here
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lpt-'));
 Object.keys(D.files).forEach(f => fs.writeFileSync(path.join(dir, f), D.files[f]));
+Object.keys(O.files).forEach(f => fs.writeFileSync(path.join(dir, f), Buffer.from(O.files[f], 'base64')));   // the practice workbook, as the page offers it
+// "Try it on your data": run each lesson's own-data code with the practice file standing in for the learner's
+const own = L.filter(l => l.own).map(l => ({ id: 'own_' + l.id, steps: [{ title: 'own', text: 'own', code: l.own.code.replace('{READ}', 'import pandas as pd\n\ndf = pd.read_csv("orders.csv")').replace('{READ_RAW}', 'raw = pd.read_csv("orders.csv", keep_default_na=False)').replace(/\{ID\}/g, '"order_id"').replace(/\{CAT\}/g, '"region"').replace(/\{NUM\}/g, '"amount"').replace(/\{DATE\}/g, '"order_date"') }], quiz: [], exercise: { solution: 'pass' } }));
+ok('every lesson has a part for the learner’s own data', L.every(l => l.own && /\{READ\}/.test(l.own.code)));
+fs.writeFileSync(path.join(dir, 'own.json'), JSON.stringify(own));
 fs.writeFileSync(path.join(dir, 'lessons.json'), JSON.stringify(L));
 const pys = (process.env.LP_PYTHONS || 'python3').split(',');
 pys.forEach(py => {
@@ -24,9 +29,11 @@ pys.forEach(py => {
   console.log('-- pandas ' + r.pandas + ' (compared with the ' + (key === 'out' ? 'main' : 'pandas 3') + ' outputs)');
   L.forEach(l => {
     const A = r.lessons[l.id], S = O.lessons[l.id], want = o => (key === 'out3' && o.out3 !== undefined ? o.out3 : o.out);
-    A.steps.forEach((x, i) => ok(l.id + ' step ' + (i + 1) + ' runs and prints what the page shows', x.ok && x.out === want(S.steps[i]), x.ok ? { got: x.out, page: want(S.steps[i]) } : x.error));
+    A.steps.forEach((x, i) => ok(l.id + ' step ' + (i + 1) + ' runs and prints what the page shows', x.ok && (S.steps[i].varies || x.out === want(S.steps[i])), x.ok ? { got: x.out, page: want(S.steps[i]) } : x.error));
     A.quiz.forEach((x, i) => ok(l.id + ' question ' + (i + 1) + ': the answer is what it prints', x.ok && x.out === l.quiz[i].answer, x.out));
     ok(l.id + ' exercise solution', A.exercise.ok && A.exercise.out === want(S.exercise), A.exercise.out);
   });
+  const ro = JSON.parse(execFileSync(py, [path.join(__dirname, '../tools/exec_lessons.py'), path.join(dir, 'own.json'), dir], { encoding: 'utf8', maxBuffer: 50e6 }));
+  own.forEach(o => ok(o.id + ': the own-data code runs (on the practice file)', ro.lessons[o.id].steps[0].ok, ro.lessons[o.id].steps[0].error));
 });
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

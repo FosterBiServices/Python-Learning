@@ -7,6 +7,89 @@
   const L = [];
 
   L.push({
+    id: 'r1', level: 'basic', title: 'Bring in your own data', minutes: 25, files: ['orders.csv', 'orders.xlsx'],
+    learn: ['Where Python looks for a file, and how to give it the full path', 'Reading a CSV and an Excel sheet into a table (a DataFrame)', 'The errors you’ll meet first, and what each one means'],
+    why: 'Everything else starts with your data in Python. The first hour usually goes on getting a file to open: the wrong folder, a Windows path, a sheet with a title above the columns. Once your own file is in, every lesson after this one has a part that runs on it.',
+    steps: [
+      { title: 'Where is Python looking?', text: 'A file name on its own, like "orders.csv", means “in the folder Python is working in”. os.getcwd() (get current working directory) shows which folder that is. In Jupyter it’s the folder the notebook is saved in.', code: R`import os
+print(os.getcwd())`, varies: 'C:\\Users\\you\\Documents\\python-lessons' },
+      { title: 'Read a CSV in that folder', text: 'pandas is the library for tables; pd is its usual short name. read_csv reads the file into a DataFrame. shape is (rows, columns): the quickest check that it worked.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.shape)
+print(orders.head(3))` },
+      { title: 'Windows paths and the backslash trap', text: 'In Python text, a backslash starts a special character: \\n is a new line and \\t a tab. So a Windows path can turn into something else. Put an r before the quotes (a raw string) and backslashes stay backslashes. Forward slashes work on Windows too.', code: R`print("C:\new_data\table.csv")
+print(r"C:\new_data\table.csv")
+print("C:/new_data/table.csv")` },
+      { title: 'Check the file is there', text: 'Path from pathlib joins folder and file names for you. exists() says whether the file is really there, before pandas fails on it.', code: R`from pathlib import Path
+
+folder = Path(".")
+print((folder / "orders.csv").exists())
+print((folder / "ordrs.csv").exists())` },
+      { title: 'An Excel sheet', text: 'read_excel reads one sheet. sheet_name picks it. Exports often have a title above the column names: header says which row holds them, counting from 0, so header=2 means row 3 in Excel.', code: R`orders_x = pd.read_excel("orders.xlsx", sheet_name="Orders", header=2)
+print(orders_x.shape)
+print(list(orders_x.columns))
+customers = pd.read_excel("orders.xlsx", sheet_name="Customers")
+print(customers.shape)` },
+      { title: 'File not found', text: 'The most common first error. Check the spelling, the extension and the folder from step 1. The last line names the file Python looked for.', code: R`pd.read_csv("ordrs.csv")`, error: true },
+      { title: 'The wrong separator', text: 'No error, but everything lands in one column. If shape says 1 column, the file uses another separator: try sep=";" or sep="\\t". (A UnicodeDecodeError means another kind of problem: try encoding="cp1252", the usual Windows encoding.)', code: R`wrong = pd.read_csv("orders.csv", sep=";")
+print(wrong.shape)
+print(wrong.columns[0])` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(pd.read_excel("orders.xlsx", sheet_name="Customers").shape)`, answer: '(5, 4)', wrong: ['(4, 5)', '(6, 4)', '(5, 6)'], explain: 'Five customers (the header row isn’t counted) and four columns.' },
+      { q: 'What does this print?', code: R`print(pd.read_excel("orders.xlsx", sheet_name="Orders").columns[0])`, answer: 'Orders export', wrong: ['order_id', 'Orders', 'Unnamed: 0'], explain: 'Without header=2, pandas takes the first row, the title, as the column names.' },
+      { q: 'What does this print?', code: R`print(r"C:\temp" == "C:\\temp")`, answer: 'True', wrong: ['False', 'An error', 'C:\\temp'], explain: 'Two ways to write the same text: a raw string, or a doubled backslash.' }
+    ],
+    exercise: { task: 'Read the Orders sheet of orders.xlsx so the column names are right, and print its shape and its first column name.', start: R`import pandas as pd
+
+`, hint: 'read_excel with sheet_name="Orders". The column names are on row 3 in Excel, which is header=2.', solution: R`import pandas as pd
+
+orders = pd.read_excel("orders.xlsx", sheet_name="Orders", header=2)
+print(orders.shape)
+print(orders.columns[0])` },
+    own: { text: 'Set up your file in “Your data” above, then run this: it reads your file and shows its size and first rows. If it fails, the last line of the error tells you which of the problems above it is.', code: '{READ}\nprint(df.shape)\nprint(df.head())' },
+    mistakes: ['A plain Windows path in quotes: \\n or \\t inside it turns into a new line or a tab. Use r"…" or forward slashes.', 'A file name without the folder when the file isn’t where Python is looking.', 'Reading a sheet with a title above the columns without header=: the title becomes the column name.', 'Not checking shape: one column means the wrong separator.'],
+    done: 'You can read your own CSV or Excel file into pandas, wherever it is, and you know the first errors and their fixes.'
+  });
+
+  L.push({
+    id: 'b6', level: 'basic', title: 'Look at a table', minutes: 25, files: ['orders.csv', 'customers.csv'],
+    learn: ['Shape, first rows and columns', 'dtypes: what pandas made of each column', 'A column is a Series: sum, count, value_counts'],
+    why: 'Before you change anything, look. Most mistakes later (a wrong total, a merge that finds nothing) were visible in the first five minutes: a column read as text, a value with a space after it.',
+    steps: [
+      { title: 'Read the file', text: 'As in lesson 1: read the file into a DataFrame, then check its shape (rows, columns).', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.shape)` },
+      { title: 'The first rows', text: 'head(n) shows the first n rows. The numbers on the left are the index: pandas’ own row labels, starting at 0. NaN means a missing value.', code: R`print(orders.head(5))` },
+      { title: 'Columns and their types', text: 'dtypes shows what pandas made of each column. int64 is whole numbers, float64 decimals, object (or str in pandas 3) means text. amount is float64 even though the file had N/A in it: pandas turned that into NaN.', code: R`print(list(orders.columns))
+print(orders.dtypes)` },
+      { title: 'A column is a Series', text: 'orders["amount"] is one column. Its methods work on every value at once: no loop needed. sum() skips missing values; value_counts() counts each distinct value.', code: R`print(orders["amount"].sum())
+print(orders["status"].value_counts())` },
+      { title: 'Look for surprises', text: 'unique() lists the distinct values. Look closely: "East " with a space and "shipped" in small letters are different values to pandas.', code: R`print(orders["region"].unique().tolist())
+print(orders["status"].unique().tolist())
+print(orders["region"].nunique(), "regions")` }
+    ],
+    quiz: [
+      { q: 'How many rows and columns does orders.csv have?', code: R`print(orders.shape)`, answer: '(10, 6)', wrong: ['(6, 10)', '(11, 6)', '10'], explain: 'shape is (rows, columns); the header row isn’t counted.' },
+      { q: 'How many different regions does pandas count?', code: R`print(orders["region"].nunique())`, answer: '5', wrong: ['4', '3', '10'], explain: 'East, West, North, South, and "East " with a space after it: pandas counts it as a fifth region.' },
+      { q: 'How many orders have status "Shipped" exactly?', code: R`print((orders["status"] == "Shipped").sum())`, answer: '4', wrong: ['5', '3', '10'], explain: 'Order 1005 is "shipped" in small letters, so it doesn’t match.' }
+    ],
+    exercise: { task: 'Read customers.csv. Print how many rows it has, then how many customers are in each tier.', start: R`import pandas as pd
+
+customers = pd.read_csv("customers.csv")
+`, hint: 'len(customers) is the number of rows. customers["tier"].value_counts() counts each tier.', solution: R`import pandas as pd
+
+customers = pd.read_csv("customers.csv")
+print(len(customers))
+print(customers["tier"].value_counts())` },
+    own: { text: "Look at your own table the same way: the types pandas chose, and the values in your category column. Look for spellings that should be the same.", code: "{READ}\nprint(df.dtypes)\nprint(df[{CAT}].value_counts())\nprint(df[{CAT}].unique().tolist()[:20])" },
+    mistakes: ['Not looking at dtypes: an amount column read as text won’t add up.', 'Trusting that a value is clean: print unique() for the columns you group or match on.', 'Thinking NaN is zero: it means missing, and sum() just skips it.'],
+    done: 'You can read a file, look at its shape, columns and types, and spot odd values.'
+  });
+
+  L.push({
     id: 'b1', level: 'basic', title: 'Values and types', minutes: 15,
     learn: ['The five kinds of value you’ll meet most: whole numbers, decimals, text, true/false and None', 'Why "1001" (text) and 1001 (a number) are not equal', 'How to convert from one type to another, and what happens when you can’t'],
     why: 'Almost every data problem starts here. Files arrive as text, so a column of ids or amounts can look like numbers and still be text. Knowing which type you have is how you avoid totals that join text together, or keys that never match.',
@@ -24,7 +107,7 @@ print("10" + "5", 10 + 5)` },
       { title: 'Converting between types', text: 'int(), float() and str() convert a value. They work when the text really is a number.', code: R`print(float("80.50"))
 print(int("42") + 1)
 print(str(1001) + "-A")` },
-      { title: 'When a conversion fails', text: 'Text that isn’t a number stops the program with an error. The last line of the error says what went wrong: read it first. (Lesson 9 shows how to convert a whole column without stopping.)', code: R`int("N/A")`, error: true },
+      { title: 'When a conversion fails', text: 'Text that isn’t a number stops the program with an error. The last line of the error says what went wrong: read it first. (The lesson Converting types safely shows how to convert a whole column without stopping.)', code: R`int("N/A")`, error: true },
       { title: 'Decimals aren’t exact', text: 'Computers store decimals in binary, so some can’t be stored exactly. Round money before you show it or compare it.', code: R`print(0.1 + 0.2)
 print(round(0.1 + 0.2, 2))
 print(round(0.1 + 0.2, 2) == 0.3)` },
@@ -45,6 +128,7 @@ price = "19.99"
 price = "19.99"
 total = int(qty) * float(price)
 print(round(total, 2))` },
+    own: { text: "Which of your columns did pandas read as text (object, or str in pandas 3)? An amount or a date read as text is the first thing to fix.", code: "{READ}\nprint(df.dtypes)\nprint(df[{NUM}].dtype)\nprint(df[{ID}].head().tolist())   # are your ids numbers or text? leading zeros?" },
     mistakes: ['Comparing text with a number ("1001" == 1001): it’s just False, no error, so a check quietly fails.', 'Adding text: "10" + "5" is "105".', 'Comparing decimals exactly: round them first.', 'Treating None as 0: None means there is no value at all.'],
     done: 'You can tell what type a value is, convert it, and spot the text-versus-number problem before it bites.'
   });
@@ -91,6 +175,7 @@ print(len(d))`, answer: '2', wrong: ['1', '3', 'An error'], explain: 'Setting a 
 columns.append("region")
 print(len(columns))
 print("amount" in columns)` },
+    own: { text: "Your columns as a list, a check that the ones you need are there, and one row as a dictionary.", code: "{READ}\ncolumns = list(df.columns)\nprint(len(columns), \"columns\")\nneeded = [{ID}, {NUM}]\nprint(\"Missing:\", [c for c in needed if c not in columns])\nfirst_row = df.iloc[0].to_dict()   # one row as a dictionary\nprint(first_row)" },
     mistakes: ['Counting from 1: the first item is [0].', 'Looking up a key that may be missing with [ ]: use get().', 'Changing a list inside a loop over the same list.'],
     done: 'You can hold columns in a list, settings in a dictionary, and check something is there before you use it.'
   });
@@ -98,7 +183,7 @@ print("amount" in columns)` },
   L.push({
     id: 'b3', level: 'basic', title: 'Loops and conditions', minutes: 20,
     learn: ['for: do the same thing for every item in a list', 'if / elif / else: do different things depending on a value', 'Counting and adding up inside a loop'],
-    why: 'Loading every table in a list, checking every file in a folder, retrying a call: all loops. In pandas you rarely loop over rows (a whole column changes at once, lesson 7), but you loop over files, tables and columns all the time.',
+    why: 'Loading every table in a list, checking every file in a folder, retrying a call: all loops. In pandas you rarely loop over rows (a whole column changes at once: see Choosing columns and filtering rows), but you loop over files, tables and columns all the time.',
     steps: [
       { title: 'for: once per item', text: 'The indented lines run once for every item, with the name (table) holding the current item. Indentation (4 spaces) is how Python knows which lines are inside the loop.', code: R`tables = ["orders", "customers", "products"]
 for table in tables:
@@ -157,6 +242,7 @@ for s in statuses:
     if s == "Shipped":
         shipped += 1
 print(shipped)` },
+    own: { text: "A loop over your columns: which ones have missing values, and how many.", code: "{READ}\nfor col in df.columns:\n    missing = df[col].isna().sum()\n    if missing > 0:\n        print(col, \"has\", missing, \"missing value(s)\")\nprint(\"Checked\", len(df.columns), \"columns\")" },
     mistakes: ['Wrong indentation: a line not indented runs once, after the loop.', 'Using = (set) instead of == (compare) in an if.', 'Forgetting to start the counter at 0 before the loop.', 'Looping over pandas rows one by one: slow and rarely needed.'],
     done: 'You can repeat work for a list of things, choose what to do with if, and count as you go.'
   });
@@ -181,7 +267,7 @@ print(add_tax(80.5, rate=0.05))` },
 
 result = clean("  East ")
 print(result)` },
-      { title: 'A function you’ll reuse', text: 'One function to tidy column names, used in a loop. Each line of the function does one small thing (lesson 5 explains them).', code: R`def clean_column_name(name):
+      { title: 'A function you’ll reuse', text: 'One function to tidy column names, used in a loop. Each line of the function does one small thing (Working with text explains them).', code: R`def clean_column_name(name):
     """ "Order ID " -> "order_id" """
     return name.strip().lower().replace(" ", "_")
 
@@ -218,6 +304,7 @@ print(pct(3, 8))
     return round(part / whole * 100, 1)
 
 print(pct(3, 8))` },
+    own: { text: "Your column names, tidied by a function you wrote. (After this, use the new names in your code.)", code: "{READ}\n\ndef clean_column_name(name):\n    \"\"\" \"Order ID \" -> \"order_id\" \"\"\"\n    return str(name).strip().lower().replace(\" \", \"_\")\n\ndf.columns = [clean_column_name(c) for c in df.columns]\nprint(list(df.columns))" },
     mistakes: ['Printing instead of returning: the caller gets None.', 'Forgetting the brackets: add_tax is the function, add_tax(100) runs it.', 'A function that does five things: split it so each part can be checked.'],
     done: 'You can wrap code in a function with inputs and a result, and reuse it.'
   });
@@ -263,43 +350,9 @@ print(f"{n} rows")`, answer: '3 rows', wrong: ['{n} rows', 'n rows', 'An error']
 `, hint: 'strip() the outside spaces, lower() it, replace() the " ($)" with nothing, then replace the remaining space with _.', solution: R`header = " Total Amount ($) "
 clean = header.strip().lower().replace(" ($)", "").replace(" ", "_")
 print(clean)` },
+    own: { text: "Your category column, cleaned: how many values have spaces around them, and how the counts change once spaces and capitals are gone.", code: "{READ}\ntext = df[{CAT}].astype(str)\nprint((text != text.str.strip()).sum(), \"value(s) with spaces around them\")\nprint(text.value_counts().head(10))\nprint(text.str.strip().str.lower().value_counts().head(10))" },
     mistakes: ['Expecting a method to change the original: name.strip() returns a new value; assign it (name = name.strip()).', 'Comparing text without cleaning it first.', 'Forgetting the f in an f-string: you get {n} printed.'],
     done: 'You can clean text, compare it safely, and build messages with f-strings.'
-  });
-
-  L.push({
-    id: 'b6', level: 'basic', title: 'A first look at data with pandas', minutes: 25, files: ['orders.csv', 'customers.csv'],
-    learn: ['Reading a CSV into a DataFrame', 'Looking at it: shape, head, columns, dtypes', 'A column is a Series: sum, count, value_counts'],
-    why: 'Before you change anything, look. Most mistakes later (a wrong total, a merge that finds nothing) were visible in the first five minutes: a column read as text, a value with a space after it.',
-    steps: [
-      { title: 'Read the file', text: 'pandas is the library for tables in Python; pd is the usual short name. read_csv reads the file into a DataFrame (a table). shape is (rows, columns).', code: R`import pandas as pd
-
-orders = pd.read_csv("orders.csv")
-print(orders.shape)` },
-      { title: 'The first rows', text: 'head(n) shows the first n rows. The numbers on the left are the index: pandas’ own row labels, starting at 0. NaN means a missing value.', code: R`print(orders.head(5))` },
-      { title: 'Columns and their types', text: 'dtypes shows what pandas made of each column. int64 is whole numbers, float64 decimals, object (or str in pandas 3) means text. amount is float64 even though the file had N/A in it: pandas turned that into NaN.', code: R`print(list(orders.columns))
-print(orders.dtypes)` },
-      { title: 'A column is a Series', text: 'orders["amount"] is one column. Its methods work on every value at once: no loop needed. sum() skips missing values; value_counts() counts each distinct value.', code: R`print(orders["amount"].sum())
-print(orders["status"].value_counts())` },
-      { title: 'Look for surprises', text: 'unique() lists the distinct values. Look closely: "East " with a space and "shipped" in small letters are different values to pandas.', code: R`print(orders["region"].unique().tolist())
-print(orders["status"].unique().tolist())
-print(orders["region"].nunique(), "regions")` }
-    ],
-    quiz: [
-      { q: 'How many rows and columns does orders.csv have?', code: R`print(orders.shape)`, answer: '(10, 6)', wrong: ['(6, 10)', '(11, 6)', '10'], explain: 'shape is (rows, columns); the header row isn’t counted.' },
-      { q: 'How many different regions does pandas count?', code: R`print(orders["region"].nunique())`, answer: '5', wrong: ['4', '3', '10'], explain: 'East, West, North, South, and "East " with a space after it: pandas counts it as a fifth region.' },
-      { q: 'How many orders have status "Shipped" exactly?', code: R`print((orders["status"] == "Shipped").sum())`, answer: '4', wrong: ['5', '3', '10'], explain: 'Order 1005 is "shipped" in small letters, so it doesn’t match.' }
-    ],
-    exercise: { task: 'Read customers.csv. Print how many rows it has, then how many customers are in each tier.', start: R`import pandas as pd
-
-customers = pd.read_csv("customers.csv")
-`, hint: 'len(customers) is the number of rows. customers["tier"].value_counts() counts each tier.', solution: R`import pandas as pd
-
-customers = pd.read_csv("customers.csv")
-print(len(customers))
-print(customers["tier"].value_counts())` },
-    mistakes: ['Not looking at dtypes: an amount column read as text won’t add up.', 'Trusting that a value is clean: print unique() for the columns you group or match on.', 'Thinking NaN is zero: it means missing, and sum() just skips it.'],
-    done: 'You can read a file, look at its shape, columns and types, and spot odd values.'
   });
 
   L.push({
@@ -316,7 +369,7 @@ print(small.head(3))` },
 print(is_big.tolist())
 big = orders[is_big]
 print(big[["order_id", "amount"]])` },
-      { title: 'Two conditions: & and |', text: '& means both, | means either. Each condition needs its own brackets. Order 1007 is missing here: its region is "East " with a space (lesson 5).', code: R`east_big = orders[(orders["region"] == "East") & (orders["amount"] >= 100)]
+      { title: 'Two conditions: & and |', text: '& means both, | means either. Each condition needs its own brackets. Order 1007 is missing here: its region is "East " with a space (see Working with text).', code: R`east_big = orders[(orders["region"] == "East") & (orders["amount"] >= 100)]
 print(east_big["order_id"].tolist())
 print(len(east_big), "rows")` },
       { title: 'and/or don’t work on columns', text: 'Python’s own and / or ask “is this whole column true?”, which has no answer, so pandas stops with an error. Use & and | with brackets.', code: R`orders[orders["region"] == "East" and orders["amount"] >= 100]`, error: true },
@@ -337,6 +390,7 @@ orders = pd.read_csv("orders.csv")
 orders = pd.read_csv("orders.csv")
 west = orders[(orders["region"] == "West") & (orders["amount"] > 50)]
 print(west["order_id"].tolist())` },
+    own: { text: "Filter your own table: rows above the middle value of your number column, and the rows for one value of your category.", code: "{READ}\nbig = df[df[{NUM}] > df[{NUM}].median()]\nprint(len(big), \"rows above the median of\", {NUM})\nfirst_value = df[{CAT}].dropna().iloc[0]\nprint(first_value, \":\", len(df[df[{CAT}] == first_value]), \"rows\")" },
     mistakes: ['and / or instead of & / | (an error), or & without brackets around each condition (a confusing error).', 'Single brackets for several columns: orders["a", "b"] fails; use orders[["a", "b"]].', 'Forgetting that missing values never pass a comparison.', 'Changing a filtered copy and expecting the original to change.'],
     done: 'You can keep the columns and rows you need, and check how many a filter kept.'
   });
@@ -378,6 +432,7 @@ orders = pd.read_csv("orders.csv")
 orders = pd.read_csv("orders.csv")
 missing_open = orders[orders["amount"].isna() & (orders["status"] == "Open")]
 print(missing_open["order_id"].tolist())` },
+    own: { text: "What’s missing in your file, and which words pandas would have turned into missing for you.", code: "{READ}\nprint(df.isna().sum())\n\n{READ_RAW}\nfor col in raw.columns:\n    words = raw[col].astype(str).str.strip().str.upper()\n    n = words.isin([\"N/A\", \"NA\", \"NULL\", \"NONE\", \"NAN\", \"-\"]).sum()\n    if n:\n        print(col, \":\", n, \"placeholder value(s) in the file\")" },
     mistakes: ['Trusting the default read: "N/A", "NA", "null" and a few others silently become missing.', 'Testing with == NaN: it’s always False.', 'Filling with 0 without thinking: it changes averages and counts.', 'Forgetting that the average only covers values that are there.'],
     done: 'You can find missing values, see what the file really held, and choose how to treat them.'
   });
