@@ -1,0 +1,65 @@
+/* Learn Python for Data: additions to base.css */
+.wrap{max-width:1180px}
+main{display:flex;flex-direction:column;gap:18px;outline:none}
+.lpcrumbs{font-size:14px;color:var(--muted);min-height:20px}
+.lpcrumbs a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h2{margin:0;font-size:20px}
+.card h3{margin:0;font-size:16px}
+.card p{margin:0;max-width:85ch;line-height:1.55}
+.howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.howto div{display:flex;gap:10px;align-items:flex-start}
+.howto b.n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
+.level h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.level .sub{color:var(--muted);font-size:14px}
+.bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.lessons{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lessons a,.lessons .soon{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:9px;text-decoration:none;color:var(--ink);background:var(--surface)}
+.lessons a:hover{border-color:var(--accent)}
+.lessons a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lessons .num{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;color:var(--muted)}
+.lessons .done .num{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.lessons .t{flex:1;min-width:0}
+.lessons .m{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.lessons .soon{color:var(--muted);border-style:dashed;background:transparent}
+.pill{align-self:flex-start;display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--ink)}
+.lhead{display:flex;flex-direction:column;gap:6px}
+.lhead h2{margin:0;font-size:26px}
+.lhead .meta{color:var(--muted);font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+ul.learn{margin:0;padding-left:20px;line-height:1.6}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.lstep{display:flex;flex-direction:column;gap:8px}
+.lstep .sh{display:flex;gap:10px;align-items:center}
+.lstep .sh b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.lstep .sh h3{margin:0;font-size:16px}
+.code{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--code-bg)}
+.code .cb{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 6px 4px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.code .cb .btn{padding:3px 10px;font-size:12.5px}
+.out{border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:9px;background:var(--surface)}
+.out .ol{font-size:12.5px;color:var(--muted);padding:6px 12px 0}
+.out.err{border-left-color:var(--err)}
+.out.err pre{color:var(--err)}
+.v3{font-size:13px}
+.v3 summary{cursor:pointer;color:var(--muted)}
+.quiz{display:flex;flex-direction:column;gap:16px}
+.q{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.q:first-child{border-top:0;padding-top:0}
+.q fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.q legend{font-weight:600;margin-bottom:6px;padding:0}
+.q label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;background:var(--surface)}
+.q label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.q label pre{padding:0;background:none;white-space:pre-wrap;font-size:13px}
+.q label.right{border-color:var(--ok);background:var(--ok-soft)}
+.q label.wrong{border-color:var(--err);background:var(--err-soft)}
+.ex textarea{width:100%;font-family:var(--mono);font-size:13px;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink)}
+.reveal{display:flex;flex-direction:column;gap:8px}
+.lnav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.tok-kw{color:#8A3FFC}.tok-str{color:#0E7A4F}.tok-com{color:var(--muted);font-style:italic}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tok-kw{color:#C6A0FF}:root:not([data-theme="light"]) .tok-str{color:#7FD8A8}}
+:root[data-theme="dark"] .tok-kw{color:#C6A0FF}:root[data-theme="dark"] .tok-str{color:#7FD8A8}
+@media (max-width:560px){.lhead h2{font-size:22px}.card{padding:14px}}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.qnote{font-size:13px;color:var(--muted);margin:0}

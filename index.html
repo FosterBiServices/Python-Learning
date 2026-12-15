@@ -1,0 +1,1243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn Python for Data</title>
+<meta name="description" content="Short Python lessons for data work, from your first variable to pipelines you can trust: steps to run, questions to check what you understood, and exercises.">
+<link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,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">
+<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3QgeD0iMCIgeT0iMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzBBMkQ1QSI+PC9yZWN0PjxyZWN0IHg9IjY4IiB5PSI0NCIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiByeD0iMiIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjEyIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9IjYwIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuMTIiPjwvcmVjdD48cmVjdCB4PSI1MiIgeT0iNjAiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgcng9IjIiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC4xMiI+PC9yZWN0PjxyZWN0IHg9IjY4IiB5PSI2MCIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiByeD0iMiIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjEyIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9Ijc2IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuMTIiPjwvcmVjdD48cmVjdCB4PSI1MiIgeT0iNzYiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgcng9IjIiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC4xMiI+PC9yZWN0PjxyZWN0IHg9IjY4IiB5PSI3NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiByeD0iMiIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjEyIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9IjI4IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuMTIiPjwvcmVjdD48cmVjdCB4PSI1MiIgeT0iMjgiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgcng9IjIiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC4xMiI+PC9yZWN0PjxyZWN0IHg9IjY4IiB5PSIyOCIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiByeD0iMiIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjEyIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9IjEyIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9IjI4IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9IjQ0IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9IjYwIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9Ijc2IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9IjEyIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PHJlY3QgeD0iNTIiIHk9IjEyIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PHJlY3QgeD0iNjgiIHk9IjEyIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9IjQ0IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PHJlY3QgeD0iNTIiIHk9IjQ0IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PC9zdmc+">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --brand:#0A2D5A;
+  --gold:#F2A900;
+  --gold-ink:#1A1300;
+  --bg:#F2F5FA;
+  --surface:#FFFFFF;
+  --surface-2:#EAF0F8;
+  --ink:#121B2B;
+  --muted:#51607A;
+  --line:#D3DCE9;
+  --accent:#0A2D5A;
+  --accent-ink:#FFFFFF;
+  --accent-soft:#E2ECF8;
+  --code-bg:#F6F8FC;
+  --ok:#23734A; --ok-soft:#E1F1E7;
+  --warn:#8F5200; --warn-soft:#FBEFD9;
+  --err:#AF2A22; --err-soft:#FBE4E1;
+  --info:#2F5B8A; --info-soft:#E3ECF6;
+  --ws:#A3B2C8;
+  --band:#0A2D5A; --band-ink:#FFFFFF; --band-muted:#BFD3EE;
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans","Arial Narrow",-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0A1220; --surface:#111C2E; --surface-2:#172538; --ink:#E6ECF6; --muted:#9AA8BF;
+    --line:#24334B; --accent:#F2A900; --accent-ink:#1A1300; --accent-soft:#2A2410; --code-bg:#0D1726;
+    --ok:#6FCF97; --ok-soft:#1A3326; --warn:#F0B35A; --warn-soft:#3A2C14; --err:#F08A80; --err-soft:#3C1E1B;
+    --info:#8DB6E6; --info-soft:#1A2A40; --ws:#3D4F6B;
+    --band:#0A2D5A; --band-ink:#FFFFFF; --band-muted:#BFD3EE;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0A1220; --surface:#111C2E; --surface-2:#172538; --ink:#E6ECF6; --muted:#9AA8BF;
+  --line:#24334B; --accent:#F2A900; --accent-ink:#1A1300; --accent-soft:#2A2410; --code-bg:#0D1726;
+  --ok:#6FCF97; --ok-soft:#1A3326; --warn:#F0B35A; --warn-soft:#3A2C14; --err:#F08A80; --err-soft:#3C1E1B;
+  --info:#8DB6E6; --info-soft:#1A2A40; --ws:#3D4F6B;
+  --band:#0A2D5A; --band-ink:#FFFFFF; --band-muted:#BFD3EE;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;display:flex;flex-direction:column;gap:22px}
+h1,h2,h3{font-family:var(--cond);font-weight:600;line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:30px;letter-spacing:-.01em}
+h2{font-size:21px}
+h3{font-size:15px;font-weight:600}
+p{margin:0}
+code,.mono{font-family:var(--mono);font-size:.9em}
+a{color:var(--accent)}
+
+/* header */
+.top{display:flex;flex-direction:column;gap:14px}
+.brandbar{display:flex;gap:18px;align-items:center;background:linear-gradient(90deg,var(--band) 30%,color-mix(in srgb,var(--band) 25%,transparent)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='136' height='102'%3E%3Crect x='4' y='4' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.06'/%3E%3Crect x='38' y='4' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.09'/%3E%3Crect x='72' y='4' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.05'/%3E%3Crect x='106' y='4' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.07'/%3E%3Crect x='4' y='38' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.08'/%3E%3Crect x='38' y='38' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.05'/%3E%3Crect x='72' y='38' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.11'/%3E%3Crect x='106' y='38' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.06'/%3E%3Crect x='4' y='72' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.05'/%3E%3Crect x='38' y='72' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.07'/%3E%3Crect x='72' y='72' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.06'/%3E%3Crect x='106' y='72' width='26' height='26' rx='5' fill='%23fff' fill-opacity='0.09'/%3E%3C/svg%3E") right -4px top -4px/136px 102px,var(--band);color:var(--band-ink);border-radius:14px;padding:18px 22px;border-bottom:4px solid var(--gold)}
+.brandbar img{width:64px;height:64px;flex:none;border-radius:13px;box-shadow:0 0 0 1px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.25)}
+.brandbar .txt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.brandbar .eyebrow{font-family:var(--cond);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.brandbar h1{color:var(--band-ink)}
+.lede{color:var(--band-muted);max-width:62ch}
+@media (max-width:520px){.brandbar{padding:14px 16px;gap:12px}.brandbar img{width:48px;height:48px;border-radius:10px}h1{font-size:25px}}
+.dest{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.dest .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;width:100%}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:12.5px;color:var(--muted);font-weight:500}
+input[type=text]{font-family:var(--mono);font-size:14px;color:var(--ink);background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:210px;max-width:100%}
+input[type=text]:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+
+.banner{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--info-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--info) 30%,transparent);border-radius:10px;padding:10px 14px;font-size:14px}
+.banner strong{color:var(--info)}
+.banner .btns{display:flex;gap:8px;flex-wrap:wrap}
+
+/* steps */
+.step{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 18px}
+.step-num{font-family:var(--cond);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding-top:5px}
+.step-num b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--gold);color:#0A2D5A;font-size:22px;line-height:1;letter-spacing:0;margin-top:8px}
+.step-body{display:flex;flex-direction:column;gap:14px;min-width:0}
+.step-head{display:flex;flex-direction:column;gap:4px}
+.step-head p{color:var(--muted);max-width:70ch}
+@media (max-width:640px){
+  .step{grid-template-columns:1fr;padding:16px}
+  .step-num{display:flex;align-items:center;gap:8px;padding-top:0}
+  .step-num b{width:28px;height:28px;font-size:15px;margin-top:0}
+}
+
+ol.how{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:4px;max-width:70ch}
+ol.how li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
+.note{font-size:13.5px;color:var(--muted);max-width:74ch}
+
+/* code blocks */
+.codebox{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);min-width:0}
+.codebox-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:7px 8px 7px 12px;border-bottom:1px solid var(--line)}
+.codebox-bar .t{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.codebox-bar .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+pre{margin:0;padding:12px 14px;overflow:auto;font-family:var(--mono);font-size:13px;line-height:1.55;tab-size:4;-moz-tab-size:4;color:var(--ink);white-space:pre}
+pre.tall{max-height:420px}
+pre.short{max-height:260px}
+.ws-tab{color:var(--ws)}
+.tok-kw{color:var(--accent);font-weight:500}
+.tok-com{color:var(--muted);font-style:italic}
+.tok-str{color:var(--warn)}
+
+textarea{width:100%;font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--ink);background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;resize:vertical;tab-size:4}
+textarea.big{min-height:170px}
+textarea.mid{min-height:120px}
+textarea.req{font-family:var(--sans);font-size:14.5px;min-height:118px}
+
+/* buttons */
+button{font:inherit;cursor:pointer}
+.btn{font-family:var(--sans);font-size:13.5px;font-weight:500;border-radius:6px;padding:6px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08);color:var(--accent-ink)}
+.btn:focus-visible,.chip:focus-visible,.seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.btn.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+
+/* summary chips */
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{display:flex;align-items:baseline;gap:6px;background:var(--surface-2);border-radius:999px;padding:4px 12px;font-size:13.5px}
+.stat b{font-variant-numeric:tabular-nums;font-weight:600}
+.msg{font-size:13.5px;border-radius:8px;padding:8px 12px}
+.msg.err{background:var(--err-soft);color:var(--err)}
+.msg.warn{background:var(--warn-soft);color:var(--warn)}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}
+
+/* table picker */
+.picker{display:flex;flex-direction:column;gap:8px}
+.picker-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--mono);font-size:12.5px;border-radius:999px;padding:4px 10px;border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.chip small{font-family:var(--sans);color:var(--muted);margin-left:4px}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:2px}
+.chip.remote{border-style:dashed}
+.chip .src{font-family:var(--sans);font-size:11px;color:var(--info);margin-left:5px}
+details.extra{border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+details.extra summary{cursor:pointer;padding:9px 12px;font-size:14px;font-weight:500}
+details.extra summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.extra-body{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.stat.remote{background:var(--info-soft);color:var(--info)}
+.details-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.detail-list{display:flex;flex-direction:column;gap:12px}
+.detail-list:empty{display:none}
+.dcard{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--surface)}
+.dcard-head{display:flex;gap:10px;align-items:center}
+.dcard-head input{flex:1;width:auto;font-family:var(--sans);font-weight:500}
+.dtag{font-family:var(--cond);font-weight:600;font-size:13px;background:var(--gold);color:#0A2D5A;border-radius:6px;padding:3px 8px;flex:none}
+.dcard label.lab{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500;color:var(--ink)}
+.dcard label.lab .hint{font-weight:400;color:var(--muted)}
+.dcard textarea{min-height:58px;font-family:var(--sans);font-size:14px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.dbox{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--code-bg);min-width:0}
+.dbox .t{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.dbox select{width:100%}
+select{font-family:var(--sans);font-size:13.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px;max-width:100%}
+select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.addrow{display:flex;gap:6px}
+.addrow select{flex:1;min-width:0}
+.tchips{display:flex;flex-wrap:wrap;gap:5px}
+.tchip{font-family:var(--mono);font-size:12px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--ink);border-radius:999px;padding:2px 4px 2px 9px;display:inline-flex;gap:4px;align-items:center}
+.tchip button{border:0;background:none;color:var(--muted);font-size:14px;line-height:1;padding:0 4px;border-radius:50%}
+.tchip button:hover{color:var(--err)}
+.dpaths{font-size:13px;display:flex;flex-direction:column;gap:4px}
+.dpaths .no{color:var(--warn);font-weight:600}
+.dpaths .mono{font-size:12.5px}
+.tip{font-size:13.5px;color:var(--ink);background:var(--surface-2);border-radius:8px;padding:9px 12px;max-width:none}
+.tip b{color:var(--accent)}
+.vals{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+.vals li{font-size:13px}
+.vals .mono{font-size:12.5px}
+.stat.limited{background:var(--warn-soft);color:var(--warn)}
+
+.opts{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px}
+.opts label{display:flex;gap:7px;align-items:center}
+input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
+.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.count.high{color:var(--warn)}
+
+/* segmented */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--surface)}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;padding:6px 12px;font-size:13.5px;color:var(--muted);cursor:pointer}
+.seg input:checked+span{background:var(--accent);color:var(--accent-ink)}
+
+/* review table */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;background:var(--surface-2)}
+tr:last-child td{border-bottom:0}
+td.nm{font-family:var(--mono);font-size:13px;white-space:nowrap}
+td.fmt{font-family:var(--mono);font-size:12.5px;white-space:nowrap;color:var(--muted)}
+td ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:2px}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.replace{background:var(--info-soft);color:var(--info)}
+.pill.err{background:var(--err-soft);color:var(--err)}
+.pill.skip{background:var(--surface-2);color:var(--muted);border:1px dashed var(--line)}
+.muted{color:var(--muted)}
+
+.out-head{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.apply{font-size:14px;max-width:74ch}
+.apply ol{margin:6px 0 0;padding-left:1.3em;display:flex;flex-direction:column;gap:3px}
+.small{font-size:13px}
+footer{font-size:12.5px;color:var(--muted);text-align:center}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+
+/* ---------- Measure Describer ---------- */
+.filters{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end}
+.field.grow{flex:1 1 220px}
+.field.grow input{width:100%}
+.chk{display:flex;gap:7px;align-items:center;font-size:14px;padding-bottom:7px}
+.list-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:-6px}
+.list-actions{display:flex;gap:14px;flex-wrap:wrap}
+.mlist{border:1px solid var(--line);border-radius:8px;max-height:320px;overflow:auto;background:var(--surface)}
+.mrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+.mrow:last-child{border-bottom:0}
+.mrow:hover{background:var(--surface-2)}
+.mname{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
+.mmeta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.mdesc{font-size:11px;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:1px 8px}
+@media (max-width:560px){.mrow{grid-template-columns:auto minmax(0,1fr)}.mmeta,.mdesc{grid-column:2}}
+.style-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label.lab{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500;color:var(--ink)}
+label.lab .hint{font-weight:400;color:var(--muted)}
+#houseRules{font-family:var(--sans);font-size:14px;min-height:64px}
+.batchnav{display:inline-flex;gap:6px;align-items:center}
+.btn:disabled{opacity:.4;cursor:default}
+.coverage{display:flex;flex-direction:column;gap:9px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface)}
+.cov-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.cov-num{font-family:var(--cond);font-size:30px;line-height:1;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.cov-label{font-size:14px;color:var(--muted)}
+.cov-bar{height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.cov-bar span{display:block;height:100%;background:var(--gold);border-radius:999px}
+.review-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.review td.ck,.review th.ck{width:34px;text-align:center}
+.review td{vertical-align:top}
+.review .nm .sub{font-family:var(--sans);font-size:11.5px;color:var(--muted);white-space:normal}
+.review .dcell{min-width:260px;width:62%}
+.review textarea{font-family:var(--sans);font-size:14px;min-height:54px;padding:7px 9px}
+.review textarea:disabled{opacity:.6}
+.review .dcell ul{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.edited{display:inline-block;margin-top:4px;font-size:11.5px;color:var(--info)}
+.pill.new{background:var(--ok-soft);color:var(--ok)}
+.pill.same{background:var(--surface-2);color:var(--muted)}
+.progress{display:flex;flex-direction:column;gap:6px}
+.progress .cov-bar span{background:var(--accent)}
+.reply-actions{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.msg.info{background:var(--info-soft);color:var(--info)}
+.msg + .msg{margin-top:6px}
+.mdesc.drafted{color:var(--info);background:var(--info-soft)}
+.mdesc.skip{color:var(--muted);background:var(--surface-2);border:1px dashed var(--line)}
+.review .again{display:block;margin-top:6px;font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- Prep for AI Writer ---------- */
+.ready{display:flex;flex-direction:column;gap:12px}
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.meter{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.mhead{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.mpct{font-family:var(--cond);font-size:26px;line-height:1;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.mlabel{font-size:13.5px;color:var(--ink)}
+.mcount{font-size:12px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.flags{display:flex;flex-direction:column;gap:8px}
+details.flag{border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+details.flag summary{cursor:pointer;padding:8px 12px;font-size:14px}
+details.flag summary b{color:var(--warn)}
+details.flag p,details.flag ul{margin:0 12px 10px}
+details.flag ul{padding-left:1.2em;font-size:13px;columns:2 260px;column-gap:24px}
+.tabbar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tabbar button{display:flex;flex-direction:column;gap:3px;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px 16px;cursor:pointer}
+.tabbar button .tn{font-family:var(--cond);font-weight:600;font-size:18px}
+.tabbar button .td{font-size:13px;color:var(--muted)}
+.tabbar button[aria-selected="true"]{border:2px solid var(--accent);padding:11px 15px;background:var(--accent-soft);box-shadow:inset 0 -4px 0 var(--gold)}
+.tabbar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:560px){.tabbar{grid-template-columns:1fr}}
+.pane{display:flex;flex-direction:column;gap:22px}
+.pane[hidden]{display:none!important}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.qgrid .wide{grid-column:1/-1}
+.qgrid textarea{font-family:var(--sans);font-size:14px;min-height:62px}
+.qgrid input[type=text],.qgrid select{width:100%;font-family:var(--sans)}
+.qgrid .lab{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500}
+.qgrid .lab .hint{font-weight:400;color:var(--muted)}
+textarea.edit{font-family:var(--sans);font-size:14px;line-height:1.55;min-height:300px}
+.count.over{color:var(--err);font-weight:600}
+.review.syn input[type=text]{width:100%;font-family:var(--sans);font-size:14px}
+.review.syn td ul{margin-top:6px;font-size:12.5px;color:var(--warn)}
+.msg ul{margin:6px 0 0;padding-left:1.2em}
+.chk.small{font-size:13px;padding-bottom:0}
+
+/* ---------- Clear entries ---------- */
+.clear-btn{margin-left:auto;align-self:flex-start;flex:none;font-family:var(--sans);font-size:13.5px;font-weight:500;color:var(--band-ink);background:transparent;border:1px solid rgba(255,255,255,.55);border-radius:6px;padding:6px 12px;cursor:pointer}
+.clear-btn:hover{background:rgba(255,255,255,.12);border-color:#fff}
+.clear-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.clear-confirm{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--err-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--err) 35%,transparent);border-radius:10px;padding:10px 14px;font-size:14px}
+.clear-confirm b{color:var(--err)}
+.clear-confirm .btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn.danger{background:var(--err);border-color:var(--err);color:#fff}
+.btn.danger:hover{filter:brightness(1.08);color:#fff}
+@media (max-width:520px){.brandbar{flex-wrap:wrap}.clear-btn{margin-left:0}}
+
+/* Learn Python for Data: additions to base.css */
+.wrap{max-width:1180px}
+main{display:flex;flex-direction:column;gap:18px;outline:none}
+.lpcrumbs{font-size:14px;color:var(--muted);min-height:20px}
+.lpcrumbs a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h2{margin:0;font-size:20px}
+.card h3{margin:0;font-size:16px}
+.card p{margin:0;max-width:85ch;line-height:1.55}
+.howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.howto div{display:flex;gap:10px;align-items:flex-start}
+.howto b.n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
+.level h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.level .sub{color:var(--muted);font-size:14px}
+.bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.lessons{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lessons a,.lessons .soon{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:9px;text-decoration:none;color:var(--ink);background:var(--surface)}
+.lessons a:hover{border-color:var(--accent)}
+.lessons a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lessons .num{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;color:var(--muted)}
+.lessons .done .num{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.lessons .t{flex:1;min-width:0}
+.lessons .m{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.lessons .soon{color:var(--muted);border-style:dashed;background:transparent}
+.pill{align-self:flex-start;display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--ink)}
+.lhead{display:flex;flex-direction:column;gap:6px}
+.lhead h2{margin:0;font-size:26px}
+.lhead .meta{color:var(--muted);font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+ul.learn{margin:0;padding-left:20px;line-height:1.6}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.lstep{display:flex;flex-direction:column;gap:8px}
+.lstep .sh{display:flex;gap:10px;align-items:center}
+.lstep .sh b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.lstep .sh h3{margin:0;font-size:16px}
+.code{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--code-bg)}
+.code .cb{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 6px 4px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.code .cb .btn{padding:3px 10px;font-size:12.5px}
+.out{border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:9px;background:var(--surface)}
+.out .ol{font-size:12.5px;color:var(--muted);padding:6px 12px 0}
+.out.err{border-left-color:var(--err)}
+.out.err pre{color:var(--err)}
+.v3{font-size:13px}
+.v3 summary{cursor:pointer;color:var(--muted)}
+.quiz{display:flex;flex-direction:column;gap:16px}
+.q{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.q:first-child{border-top:0;padding-top:0}
+.q fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.q legend{font-weight:600;margin-bottom:6px;padding:0}
+.q label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;background:var(--surface)}
+.q label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.q label pre{padding:0;background:none;white-space:pre-wrap;font-size:13px}
+.q label.right{border-color:var(--ok);background:var(--ok-soft)}
+.q label.wrong{border-color:var(--err);background:var(--err-soft)}
+.ex textarea{width:100%;font-family:var(--mono);font-size:13px;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink)}
+.reveal{display:flex;flex-direction:column;gap:8px}
+.lnav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.tok-kw{color:#8A3FFC}.tok-str{color:#0E7A4F}.tok-com{color:var(--muted);font-style:italic}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tok-kw{color:#C6A0FF}:root:not([data-theme="light"]) .tok-str{color:#7FD8A8}}
+:root[data-theme="dark"] .tok-kw{color:#C6A0FF}:root[data-theme="dark"] .tok-str{color:#7FD8A8}
+@media (max-width:560px){.lhead h2{font-size:22px}.card{padding:14px}}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.qnote{font-size:13px;color:var(--muted);margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brandbar">
+      <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3QgeD0iMCIgeT0iMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzBBMkQ1QSI+PC9yZWN0PjxyZWN0IHg9IjY4IiB5PSI0NCIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiByeD0iMiIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjEyIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9IjYwIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuMTIiPjwvcmVjdD48cmVjdCB4PSI1MiIgeT0iNjAiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgcng9IjIiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC4xMiI+PC9yZWN0PjxyZWN0IHg9IjY4IiB5PSI2MCIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiByeD0iMiIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjEyIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9Ijc2IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuMTIiPjwvcmVjdD48cmVjdCB4PSI1MiIgeT0iNzYiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgcng9IjIiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC4xMiI+PC9yZWN0PjxyZWN0IHg9IjY4IiB5PSI3NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiByeD0iMiIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjEyIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9IjI4IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuMTIiPjwvcmVjdD48cmVjdCB4PSI1MiIgeT0iMjgiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgcng9IjIiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC4xMiI+PC9yZWN0PjxyZWN0IHg9IjY4IiB5PSIyOCIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiByeD0iMiIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjEyIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9IjEyIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9IjI4IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9IjQ0IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9IjYwIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMjAiIHk9Ijc2IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9IjEyIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PHJlY3QgeD0iNTIiIHk9IjEyIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PHJlY3QgeD0iNjgiIHk9IjEyIiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PHJlY3QgeD0iMzYiIHk9IjQ0IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PHJlY3QgeD0iNTIiIHk9IjQ0IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHJ4PSIyIiBmaWxsPSIjRjJBOTAwIj48L3JlY3Q+PC9zdmc+" alt="Foster BI Services">
+      <div class="txt">
+        <span class="eyebrow">Foster BI Services</span>
+        <h1>Learn Python for Data</h1>
+        <p class="lede">Short lessons from your first variable to pipelines you can trust. Read each step, run it yourself, check what you understood, then try it on your own.</p>
+      </div>
+    </div>
+  </header>
+  <nav class="lpcrumbs" id="crumbs" aria-label="Where you are"></nav>
+  <main id="view" tabindex="-1"></main>
+  <footer>Everything runs in this page; your progress is saved only in this browser. Lesson outputs come from running the code with pandas <span id="pdv"></span>. Check generated or copied code before you rely on it.</footer>
+</div>
+
+<script>
+/* The practice files every lesson uses. Generic orders and customers, with a few problems on purpose:
+   "N/A" and an empty amount, "shipped" in small letters, a region with a space after it ("East "), and an order for a
+   customer (C09) who isn't in customers.csv. Changing a value here changes lesson outputs: run src/tools/run_lessons.py. */
+(function (root) {
+  const D = {};
+  D.files = {
+    'orders.csv': 'order_id,customer_id,order_date,amount,status,region\n'
+      + '1001,C01,2026-01-05,250.00,Shipped,East\n'
+      + '1002,C02,2026-01-06,80.50,Open,West\n'
+      + '1003,C01,2026-01-09,1200.00,Shipped,East\n'
+      + '1004,C03,2026-01-10,N/A,Open,North\n'
+      + '1005,C04,2026-01-12,45.00,shipped,West\n'
+      + '1006,C02,2026-01-15,,Cancelled,West\n'
+      + '1007,C05,2026-01-18,310.25,Shipped,East \n'
+      + '1008,C09,2026-01-20,99.99,Open,South\n'
+      + '1009,C03,2026-01-22,640.00,Shipped,North\n'
+      + '1010,C01,2026-01-25,15.00,Open,East\n',
+    'customers.csv': 'customer_id,customer_name,tier,signup_date\n'
+      + 'C01,Acme Corp,Gold,2024-03-01\n'
+      + 'C02,Birch Ltd,Silver,2025-07-15\n'
+      + 'C03,Cedar Inc,Gold,2023-11-20\n'
+      + 'C04,Delta Co,Bronze,2026-01-02\n'
+      + 'C05,Echo LLC,Silver,2025-02-10\n'
+  };
+  root.LP_DATA = D;
+  if (typeof module !== 'undefined') module.exports = D;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* The lessons. Each one: what you'll learn, why it matters, worked steps (text + code), "What will this print?" questions,
+   an exercise (task, starting code, hint, solution), common mistakes, and what you can do now. All output shown on the page
+   comes from running this code (src/tools/run_lessons.py writes lp_outputs.js), never from typing it in.
+   Code is written with String.raw so backslashes stay as Python wrote them. No DOM here. */
+(function (root) {
+  const R = String.raw;
+  const L = [];
+
+  L.push({
+    id: 'b1', level: 'basic', title: 'Values and types', minutes: 15,
+    learn: ['The five kinds of value you’ll meet most: whole numbers, decimals, text, true/false and None', 'Why "1001" (text) and 1001 (a number) are not equal', 'How to convert from one type to another, and what happens when you can’t'],
+    why: 'Almost every data problem starts here. Files arrive as text, so a column of ids or amounts can look like numbers and still be text. Knowing which type you have is how you avoid totals that join text together, or keys that never match.',
+    steps: [
+      { title: 'Every value has a type', text: 'A name on the left, = , then a value: that stores the value under the name (a variable). type() tells you what kind of value it is. int is a whole number, float a number with decimals, str text, bool True or False, and None means “no value”.', code: R`order_id = 1001
+amount = 250.0
+status = "Shipped"
+is_paid = True
+discount = None
+print(type(order_id), type(amount), type(status), type(is_paid), type(discount))` },
+      { title: 'Text that looks like a number is still text', text: 'Quotes make text. Python doesn’t guess: "1001" and 1001 are different values, and comparing them gives False without any error. + joins text but adds numbers.', code: R`from_file = "1001"
+print(from_file == 1001)
+print(int(from_file) == 1001)
+print("10" + "5", 10 + 5)` },
+      { title: 'Converting between types', text: 'int(), float() and str() convert a value. They work when the text really is a number.', code: R`print(float("80.50"))
+print(int("42") + 1)
+print(str(1001) + "-A")` },
+      { title: 'When a conversion fails', text: 'Text that isn’t a number stops the program with an error. The last line of the error says what went wrong: read it first. (Lesson 9 shows how to convert a whole column without stopping.)', code: R`int("N/A")`, error: true },
+      { title: 'Decimals aren’t exact', text: 'Computers store decimals in binary, so some can’t be stored exactly. Round money before you show it or compare it.', code: R`print(0.1 + 0.2)
+print(round(0.1 + 0.2, 2))
+print(round(0.1 + 0.2, 2) == 0.3)` },
+      { title: 'None means “no value”', text: 'None isn’t zero and isn’t empty text. Check for it with “is None”.', code: R`discount = None
+print(discount is None)
+print(discount == 0)` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print("3" + "4")`, answer: '34', wrong: ['7', 'An error', '3 4'], explain: 'Both are text (in quotes), so + joins them.' },
+      { q: 'What does this print?', code: R`print(type(2.0))`, answer: "<class 'float'>", wrong: ["<class 'int'>", "<class 'str'>", '2'], explain: 'A number with a decimal point is a float, even when the decimal part is 0.' },
+      { q: 'What does this print?', code: R`x = "12"
+print(x * 2)`, answer: '1212', wrong: ['24', 'An error', '12 12'], explain: 'Text times a number repeats the text. Convert first: int(x) * 2 is 24.' }
+    ],
+    exercise: { task: 'A file gave you the quantity and the price as text. Work out the total as a number, rounded to 2 decimals, and print it.', start: R`qty = "3"
+price = "19.99"
+# total = ...
+`, hint: 'Convert each value first: int() for the quantity, float() for the price. Then multiply and round(…, 2).', solution: R`qty = "3"
+price = "19.99"
+total = int(qty) * float(price)
+print(round(total, 2))` },
+    mistakes: ['Comparing text with a number ("1001" == 1001): it’s just False, no error, so a check quietly fails.', 'Adding text: "10" + "5" is "105".', 'Comparing decimals exactly: round them first.', 'Treating None as 0: None means there is no value at all.'],
+    done: 'You can tell what type a value is, convert it, and spot the text-versus-number problem before it bites.'
+  });
+
+  L.push({
+    id: 'b2', level: 'basic', title: 'Lists and dictionaries', minutes: 15,
+    learn: ['Lists: items in order, such as the columns to keep', 'Dictionaries: names mapped to values, such as a load’s settings', 'Lists of dictionaries: how rows and config tables look in Python'],
+    why: 'Data engineering code is full of both. A list says which columns or tables; a dictionary holds settings (a source path, a key, a load type) so the code itself doesn’t change from one table to the next.',
+    steps: [
+      { title: 'A list holds items in order', text: 'Square brackets make a list. Positions start at 0, and -1 is the last item. len() counts the items; append() adds one at the end.', code: R`columns = ["order_id", "customer_id", "amount"]
+print(columns[0])
+print(columns[-1])
+print(len(columns))
+columns.append("status")
+print(columns)` },
+      { title: 'Is it in the list?', text: '“in” checks whether a value is there. You’ll use it to check a file has the columns you need before you use them.', code: R`print("amount" in columns)
+print("region" in columns)
+needed = ["order_id", "region"]
+missing = [c for c in needed if c not in columns]
+print("Missing:", missing)` },
+      { title: 'A dictionary maps names to values', text: 'Curly brackets make a dictionary of key: value pairs. Look a value up by its key, change it the same way. get() gives a default instead of an error when the key isn’t there.', code: R`config = {"source": "orders.csv", "key": "order_id", "load_type": "full"}
+print(config["key"])
+config["load_type"] = "incremental"
+print(config)
+print(config.get("schedule", "not set"))` },
+      { title: 'A key that isn’t there', text: 'Square brackets with a missing key stop with a KeyError. Use get() when the key may be missing.', code: R`config["schedule"]`, error: true },
+      { title: 'A list of dictionaries', text: 'Each dictionary is one item with named parts, like a row. This is how a config of several tables looks.', code: R`tables = [
+    {"name": "orders", "key": "order_id"},
+    {"name": "customers", "key": "customer_id"},
+]
+print(len(tables))
+print(tables[1]["key"])` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`cols = ["a", "b", "c"]
+print(cols[1])`, answer: 'b', wrong: ['a', 'c', '1'], explain: 'Positions start at 0, so [1] is the second item.' },
+      { q: 'What does this print?', code: R`d = {"x": 1}
+d["y"] = 2
+print(len(d))`, answer: '2', wrong: ['1', '3', 'An error'], explain: 'Setting a new key adds it, so there are two pairs.' },
+      { q: 'What does this print?', code: R`print({"a": 1}.get("b", 0))`, answer: '0', wrong: ['None', 'An error', '1'], explain: 'get() returns the default (0) when the key isn’t there.' }
+    ],
+    exercise: { task: 'Add "region" to the list of columns, then print how many columns there are, and whether "amount" is one of them.', start: R`columns = ["order_id", "amount", "status"]
+`, hint: 'append() adds to a list, len() counts, and "amount" in columns is True or False.', solution: R`columns = ["order_id", "amount", "status"]
+columns.append("region")
+print(len(columns))
+print("amount" in columns)` },
+    mistakes: ['Counting from 1: the first item is [0].', 'Looking up a key that may be missing with [ ]: use get().', 'Changing a list inside a loop over the same list.'],
+    done: 'You can hold columns in a list, settings in a dictionary, and check something is there before you use it.'
+  });
+
+  L.push({
+    id: 'b3', level: 'basic', title: 'Loops and conditions', minutes: 20,
+    learn: ['for: do the same thing for every item in a list', 'if / elif / else: do different things depending on a value', 'Counting and adding up inside a loop'],
+    why: 'Loading every table in a list, checking every file in a folder, retrying a call: all loops. In pandas you rarely loop over rows (a whole column changes at once, lesson 7), but you loop over files, tables and columns all the time.',
+    steps: [
+      { title: 'for: once per item', text: 'The indented lines run once for every item, with the name (table) holding the current item. Indentation (4 spaces) is how Python knows which lines are inside the loop.', code: R`tables = ["orders", "customers", "products"]
+for table in tables:
+    print("Loading", table)
+print("Done")` },
+      { title: 'if / elif / else', text: 'Python checks each condition in order and runs the first one that is True. elif means “else if”. Comparisons: == equal, != not equal, > < >= <=.', code: R`amount = 1200.0
+if amount >= 1000:
+    size = "large"
+elif amount >= 100:
+    size = "medium"
+else:
+    size = "small"
+print(size)` },
+      { title: 'A loop that counts', text: 'Start a counter at 0 before the loop and add to it inside. += 1 means “add 1 to it”.', code: R`amounts = [250.0, 80.5, 1200.0, 45.0, 310.25]
+large = 0
+total = 0
+for a in amounts:
+    total += a
+    if a >= 300:
+        large += 1
+print(large, "of", len(amounts), "orders are 300 or more")
+print("Total:", total)` },
+      { title: 'Numbering, and looping over a dictionary', text: 'enumerate() gives a number with each item. items() gives each key and value of a dictionary.', code: R`for i, table in enumerate(tables, start=1):
+    print(i, table)
+row_counts = {"orders": 10, "customers": 5}
+for name, n in row_counts.items():
+    print(name, "has", n, "rows")` },
+      { title: 'Stopping early', text: 'break leaves the loop; continue skips to the next item. Here: skip empty names, stop at the first table that isn’t ready.', code: R`ready = {"orders": True, "": True, "customers": False, "products": True}
+for name, ok in ready.items():
+    if name == "":
+        continue
+    if not ok:
+        print("Stopping:", name, "isn't ready")
+        break
+    print("Loading", name)` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`for i in range(3):
+    print(i)`, answer: '0\n1\n2', wrong: ['1\n2\n3', '0\n1\n2\n3', '3'], explain: 'range(3) is 0, 1, 2: three numbers, starting at 0.' },
+      { q: 'What does this print?', code: R`total = 0
+for n in [1, 2, 3]:
+    total += n
+print(total)`, answer: '6', wrong: ['3', '123', '0'], explain: 'Each pass adds the number: 1 + 2 + 3.' },
+      { q: 'What does this print?', code: R`x = 50
+if x > 100:
+    print("big")
+elif x > 10:
+    print("medium")
+else:
+    print("small")`, answer: 'medium', wrong: ['big', 'small', 'medium\nsmall'], explain: '50 isn’t over 100, but it is over 10; only the first true branch runs.' }
+    ],
+    exercise: { task: 'Count how many orders are "Shipped" and print the number.', start: R`statuses = ["Shipped", "Open", "Shipped", "Cancelled", "Shipped"]
+`, hint: 'Start shipped = 0, loop over statuses, and add 1 when the status == "Shipped".', solution: R`statuses = ["Shipped", "Open", "Shipped", "Cancelled", "Shipped"]
+shipped = 0
+for s in statuses:
+    if s == "Shipped":
+        shipped += 1
+print(shipped)` },
+    mistakes: ['Wrong indentation: a line not indented runs once, after the loop.', 'Using = (set) instead of == (compare) in an if.', 'Forgetting to start the counter at 0 before the loop.', 'Looping over pandas rows one by one: slow and rarely needed.'],
+    done: 'You can repeat work for a list of things, choose what to do with if, and count as you go.'
+  });
+
+  L.push({
+    id: 'b4', level: 'basic', title: 'Functions', minutes: 20,
+    learn: ['def: give a piece of code a name and reuse it', 'Parameters, default values and return', 'Why return is not the same as print'],
+    why: 'The moment you copy the same lines twice, make a function. A function for cleaning column names or checking a table is written once, tested once, and used for every file.',
+    steps: [
+      { title: 'def, parameters, return', text: 'def names the function; the names in brackets are its parameters (the inputs). return sends a value back to whoever called it.', code: R`def add_tax(amount, rate):
+    return amount * (1 + rate)
+
+print(add_tax(100, 0.2))` },
+      { title: 'Default values and a docstring', text: 'A parameter with = has a default, so you can leave it out. The text in triple quotes (a docstring) says what the function does: write one for every function.', code: R`def add_tax(amount, rate=0.2):
+    """The amount with tax added, rounded to cents. rate 0.2 means 20%."""
+    return round(amount * (1 + rate), 2)
+
+print(add_tax(80.5))
+print(add_tax(80.5, rate=0.05))` },
+      { title: 'return, not print', text: 'print only shows a value. A function that prints and doesn’t return gives back None, so nothing is left to use.', code: R`def clean(text):
+    print(text.strip())
+
+result = clean("  East ")
+print(result)` },
+      { title: 'A function you’ll reuse', text: 'One function to tidy column names, used in a loop. Each line of the function does one small thing (lesson 5 explains them).', code: R`def clean_column_name(name):
+    """ "Order ID " -> "order_id" """
+    return name.strip().lower().replace(" ", "_")
+
+for c in ["Order ID", " Customer Name", "AMOUNT"]:
+    print(clean_column_name(c))` },
+      { title: 'A function that checks', text: 'Functions can return True/False, or a list of problems. This one says which required columns are missing.', code: R`def missing_columns(have, need):
+    """The names in need that aren't in have."""
+    return [c for c in need if c not in have]
+
+print(missing_columns(["order_id", "amount"], ["order_id", "region", "amount"]))
+print(missing_columns(["a", "b"], ["a"]))` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`def double(x):
+    return x * 2
+
+print(double(4))`, answer: '8', wrong: ['4', '44', 'None'], explain: 'The function returns 4 * 2.' },
+      { q: 'What does this print?', code: R`def show(x):
+    print(x)
+
+y = show(3)
+print(y)`, answer: '3\nNone', wrong: ['3\n3', '3', 'None'], explain: 'show prints 3 but returns nothing, so y is None.' },
+      { q: 'What does this print?', code: R`def total(a, b=10):
+    return a + b
+
+print(total(1))`, answer: '11', wrong: ['1', 'An error', '10'], explain: 'b wasn’t given, so it uses its default of 10.' }
+    ],
+    exercise: { task: 'Write a function pct(part, whole) that returns part as a percentage of whole, rounded to 1 decimal. Then print pct(3, 8).', start: R`def pct(part, whole):
+    ...
+
+print(pct(3, 8))
+`, hint: 'A percentage is part / whole * 100. Wrap it in round(…, 1) and return it.', solution: R`def pct(part, whole):
+    """part as a percentage of whole, to 1 decimal."""
+    return round(part / whole * 100, 1)
+
+print(pct(3, 8))` },
+    mistakes: ['Printing instead of returning: the caller gets None.', 'Forgetting the brackets: add_tax is the function, add_tax(100) runs it.', 'A function that does five things: split it so each part can be checked.'],
+    done: 'You can wrap code in a function with inputs and a result, and reuse it.'
+  });
+
+  L.push({
+    id: 'b5', level: 'basic', title: 'Working with text', minutes: 20,
+    learn: ['Cleaning text: strip, lower, upper, title, replace', 'f-strings: putting values into text', 'Splitting and joining, and checking how text starts or ends'],
+    why: 'Most messy data is messy text: a trailing space, "shipped" in small letters, a name in one column that should be two. These few methods fix most of it.',
+    steps: [
+      { title: 'Cleaning methods', text: 'A method is a function that belongs to a value: value.method(). Text methods return new text; the original doesn’t change. repr() shows the quotes, so spaces are visible.', code: R`region = "  east "
+print(repr(region))
+print(repr(region.strip()))
+print(region.strip().title())
+print("Order ID".lower().replace(" ", "_"))` },
+      { title: 'Same word, different spelling', text: 'Text comparison is exact: capitals and spaces count. Compare cleaned versions when the meaning is the same.', code: R`print("Shipped" == "shipped")
+print("Shipped".lower() == "shipped".lower())
+print("East " == "East")
+print("East ".strip() == "East")` },
+      { title: 'f-strings', text: 'An f before the quotes lets you put values inside { }. After a colon you can format: ,.2f means thousands separators and 2 decimals.', code: R`table = "orders"
+rows = 10
+print(f"Loaded {rows} rows into {table}")
+amount = 1234.5
+print(f"Total: {amount:,.2f}")
+print(f"{0.256:.1%} of orders")` },
+      { title: 'split and join', text: 'split() cuts text into a list at a separator; join() glues a list back together with one.', code: R`name = "Lee, Avery"
+last, first = name.split(", ")
+print(first, last)
+print(" | ".join(["orders", "customers"]))
+print("2026-01-05".split("-"))` },
+      { title: 'Starts with, ends with, contains', text: 'Handy for picking files: only the order files, only CSVs.', code: R`files = ["orders_2026_01.csv", "customers.csv", "orders_2026_02.csv", "orders_notes.txt"]
+for f in files:
+    if f.startswith("orders_") and f.endswith(".csv"):
+        print(f)
+print("2026" in files[0])` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(repr("  a b ".strip()))`, answer: "'a b'", wrong: ["'ab'", "'  a b'", "'a b '"], explain: 'strip() removes spaces at the start and end only, not in the middle.' },
+      { q: 'What does this print?', code: R`print("A-B-C".split("-"))`, answer: "['A', 'B', 'C']", wrong: ['A B C', "['A-B-C']", 'ABC'], explain: 'split gives a list of the pieces between the separators.' },
+      { q: 'What does this print?', code: R`n = 3
+print(f"{n} rows")`, answer: '3 rows', wrong: ['{n} rows', 'n rows', 'An error'], explain: 'The f makes Python fill in {n} with the value of n.' }
+    ],
+    exercise: { task: 'Turn the header " Total Amount ($) " into total_amount and print it.', start: R`header = " Total Amount ($) "
+`, hint: 'strip() the outside spaces, lower() it, replace() the " ($)" with nothing, then replace the remaining space with _.', solution: R`header = " Total Amount ($) "
+clean = header.strip().lower().replace(" ($)", "").replace(" ", "_")
+print(clean)` },
+    mistakes: ['Expecting a method to change the original: name.strip() returns a new value; assign it (name = name.strip()).', 'Comparing text without cleaning it first.', 'Forgetting the f in an f-string: you get {n} printed.'],
+    done: 'You can clean text, compare it safely, and build messages with f-strings.'
+  });
+
+  L.push({
+    id: 'b6', level: 'basic', title: 'A first look at data with pandas', minutes: 25, files: ['orders.csv', 'customers.csv'],
+    learn: ['Reading a CSV into a DataFrame', 'Looking at it: shape, head, columns, dtypes', 'A column is a Series: sum, count, value_counts'],
+    why: 'Before you change anything, look. Most mistakes later (a wrong total, a merge that finds nothing) were visible in the first five minutes: a column read as text, a value with a space after it.',
+    steps: [
+      { title: 'Read the file', text: 'pandas is the library for tables in Python; pd is the usual short name. read_csv reads the file into a DataFrame (a table). shape is (rows, columns).', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.shape)` },
+      { title: 'The first rows', text: 'head(n) shows the first n rows. The numbers on the left are the index: pandas’ own row labels, starting at 0. NaN means a missing value.', code: R`print(orders.head(5))` },
+      { title: 'Columns and their types', text: 'dtypes shows what pandas made of each column. int64 is whole numbers, float64 decimals, object (or str in pandas 3) means text. amount is float64 even though the file had N/A in it: pandas turned that into NaN.', code: R`print(list(orders.columns))
+print(orders.dtypes)` },
+      { title: 'A column is a Series', text: 'orders["amount"] is one column. Its methods work on every value at once: no loop needed. sum() skips missing values; value_counts() counts each distinct value.', code: R`print(orders["amount"].sum())
+print(orders["status"].value_counts())` },
+      { title: 'Look for surprises', text: 'unique() lists the distinct values. Look closely: "East " with a space and "shipped" in small letters are different values to pandas.', code: R`print(orders["region"].unique().tolist())
+print(orders["status"].unique().tolist())
+print(orders["region"].nunique(), "regions")` }
+    ],
+    quiz: [
+      { q: 'How many rows and columns does orders.csv have?', code: R`print(orders.shape)`, answer: '(10, 6)', wrong: ['(6, 10)', '(11, 6)', '10'], explain: 'shape is (rows, columns); the header row isn’t counted.' },
+      { q: 'How many different regions does pandas count?', code: R`print(orders["region"].nunique())`, answer: '5', wrong: ['4', '3', '10'], explain: 'East, West, North, South, and "East " with a space after it: pandas counts it as a fifth region.' },
+      { q: 'How many orders have status "Shipped" exactly?', code: R`print((orders["status"] == "Shipped").sum())`, answer: '4', wrong: ['5', '3', '10'], explain: 'Order 1005 is "shipped" in small letters, so it doesn’t match.' }
+    ],
+    exercise: { task: 'Read customers.csv. Print how many rows it has, then how many customers are in each tier.', start: R`import pandas as pd
+
+customers = pd.read_csv("customers.csv")
+`, hint: 'len(customers) is the number of rows. customers["tier"].value_counts() counts each tier.', solution: R`import pandas as pd
+
+customers = pd.read_csv("customers.csv")
+print(len(customers))
+print(customers["tier"].value_counts())` },
+    mistakes: ['Not looking at dtypes: an amount column read as text won’t add up.', 'Trusting that a value is clean: print unique() for the columns you group or match on.', 'Thinking NaN is zero: it means missing, and sum() just skips it.'],
+    done: 'You can read a file, look at its shape, columns and types, and spot odd values.'
+  });
+
+  L.push({
+    id: 'b7', level: 'basic', title: 'Choosing columns and filtering rows', minutes: 25, files: ['orders.csv'],
+    learn: ['Choosing columns with a list', 'Filtering rows with a condition, and combining conditions with & and |', 'isin, sorting, and counting what a filter kept'],
+    why: 'Filtering is the most common thing you’ll do: only the open orders, only this month, only one region. A condition makes a True/False for every row at once, and pandas keeps the True ones.',
+    steps: [
+      { title: 'Choose columns', text: 'A list of names inside [ ] gives a new DataFrame with just those columns, in that order. Note the double brackets: the outer ones are pandas’, the inner ones make the list.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+small = orders[["order_id", "amount"]]
+print(small.head(3))` },
+      { title: 'A condition is a column of True / False', text: 'Comparing a column gives True or False for every row. Put that inside [ ] and only the True rows stay.', code: R`is_big = orders["amount"] >= 300
+print(is_big.tolist())
+big = orders[is_big]
+print(big[["order_id", "amount"]])` },
+      { title: 'Two conditions: & and |', text: '& means both, | means either. Each condition needs its own brackets. Order 1007 is missing here: its region is "East " with a space (lesson 5).', code: R`east_big = orders[(orders["region"] == "East") & (orders["amount"] >= 100)]
+print(east_big["order_id"].tolist())
+print(len(east_big), "rows")` },
+      { title: 'and/or don’t work on columns', text: 'Python’s own and / or ask “is this whole column true?”, which has no answer, so pandas stops with an error. Use & and | with brackets.', code: R`orders[orders["region"] == "East" and orders["amount"] >= 100]`, error: true },
+      { title: 'isin and sort', text: 'isin keeps rows whose value is in a list. sort_values sorts; ascending=False puts the biggest first.', code: R`open_or_cancelled = orders[orders["status"].isin(["Open", "Cancelled"])]
+print(open_or_cancelled["order_id"].tolist())
+print(orders.sort_values("amount", ascending=False)[["order_id", "amount"]].head(3))` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(orders[orders["amount"] < 100]))`, answer: '4', wrong: ['3', '6', '2'], explain: '80.50, 45.00, 99.99 and 15.00. The two missing amounts aren’t less than 100: a comparison with NaN is False.' },
+      { q: 'What does this print?', code: R`print(len(orders[orders["region"].str.strip() == "East"]))`, answer: '4', wrong: ['3', '5', '1'], explain: 'With the spaces stripped, order 1007 counts as East too.' },
+      { q: 'What does this print?', code: R`print(orders[orders["status"] != "Shipped"]["order_id"].tolist()[:2])`, answer: '[1002, 1004]', wrong: ['[1001, 1003]', '[1002, 1005]', '[1004, 1006]'], explain: 'The first two rows whose status isn’t exactly "Shipped".' }
+    ],
+    exercise: { task: 'Print the order_id of every West order with an amount over 50, as a list.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+`, hint: 'Two conditions joined with &, each in brackets. Then ["order_id"].tolist().', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+west = orders[(orders["region"] == "West") & (orders["amount"] > 50)]
+print(west["order_id"].tolist())` },
+    mistakes: ['and / or instead of & / | (an error), or & without brackets around each condition (a confusing error).', 'Single brackets for several columns: orders["a", "b"] fails; use orders[["a", "b"]].', 'Forgetting that missing values never pass a comparison.', 'Changing a filtered copy and expecting the original to change.'],
+    done: 'You can keep the columns and rows you need, and check how many a filter kept.'
+  });
+
+  L.push({
+    id: 'i8', level: 'intermediate', title: 'Missing values (and the N/A trap)', minutes: 25, files: ['orders.csv'],
+    learn: ['What pandas counts as missing, and how to count it', 'The trap: pandas turns "N/A", "NA" and "null" into missing by itself', 'How missing values change sums, counts and averages; filling and dropping'],
+    why: 'Missing values decide whether a total is right. A blank amount and an amount that said “N/A” may mean different things to the business, but after a default read_csv you can’t tell them apart.',
+    steps: [
+      { title: 'Count what’s missing', text: 'isna() is True where a value is missing. sum() of True/False counts the Trues.', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+print(orders.isna().sum())
+print(orders.loc[orders["amount"].isna(), "order_id"].tolist())` },
+      { title: 'The trap: pandas decided for you', text: 'In the file, order 1004 says N/A and 1006 is empty. read_csv turned both into NaN. keep_default_na=False reads them as they are, so you can see the difference.', code: R`raw = pd.read_csv("orders.csv", keep_default_na=False)
+print(raw.loc[raw["order_id"].isin([1004, 1006]), ["order_id", "amount"]])
+print(raw["amount"].dtype)` },
+      { title: 'Missing changes the maths', text: 'sum() and mean() skip missing values; count() counts only values that are there. So the average is over 8 orders, not 10.', code: R`print(orders["amount"].sum())
+print(orders["amount"].count(), "of", len(orders))
+print(round(orders["amount"].mean(), 2))` },
+      { title: 'Fill or drop, on purpose', text: 'fillna gives missing values a value; dropna removes rows. Filling amounts with 0 changes the average: decide which one is true for the business.', code: R`filled = orders["amount"].fillna(0)
+print(round(filled.mean(), 2))
+kept = orders.dropna(subset=["amount"])
+print(len(kept), "rows with an amount")` },
+      { title: 'NaN isn’t equal to anything', text: 'Not even to itself. That’s why you test with isna(), never with ==.', code: R`nan = orders.loc[3, "amount"]
+print(nan == nan)
+print(pd.isna(nan))` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(orders["amount"].isna().sum())`, answer: '2', wrong: ['1', '0', '10'], explain: 'The empty amount and the N/A: read_csv made both NaN.' },
+      { q: 'What does this print?', code: R`print(len(orders.dropna()))`, answer: '8', wrong: ['10', '9', '0'], explain: 'dropna() with no subset drops any row with a missing value: the two orders with no amount.' },
+      { q: 'What does this print?', code: R`print(pd.isna(None))`, answer: 'True', wrong: ['False', 'None', 'An error'], explain: 'pandas treats None as missing too.' }
+    ],
+    exercise: { task: 'Print the order_id of every Open order with a missing amount, as a list.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+`, hint: 'Two conditions with &: orders["amount"].isna() and orders["status"] == "Open".', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+missing_open = orders[orders["amount"].isna() & (orders["status"] == "Open")]
+print(missing_open["order_id"].tolist())` },
+    mistakes: ['Trusting the default read: "N/A", "NA", "null" and a few others silently become missing.', 'Testing with == NaN: it’s always False.', 'Filling with 0 without thinking: it changes averages and counts.', 'Forgetting that the average only covers values that are there.'],
+    done: 'You can find missing values, see what the file really held, and choose how to treat them.'
+  });
+
+  /* the rest of the course, shown as coming next */
+  L.soon = [
+    ['intermediate', 'Converting types safely'], ['intermediate', 'Group and aggregate'], ['intermediate', 'Merge two tables'], ['intermediate', 'Check referential integrity'],
+    ['intermediate', 'Validate data types'], ['intermediate', 'Every file in a folder'], ['intermediate', 'Errors and logging'], ['intermediate', 'Keep the latest row per key'],
+    ['advanced', 'Window functions'], ['advanced', 'PySpark: how it differs from pandas'], ['advanced', 'Incremental loads with a watermark'], ['advanced', 'Upsert into Delta with MERGE'],
+    ['advanced', 'One job for a list of tables'], ['advanced', 'APIs: paging and retries'], ['advanced', 'Reusable code with tests'], ['advanced', 'Speed: columns, not rows; big files in chunks']
+  ];
+  L.LEVELS = [['basic', 'Basic', 'Python itself, then your first table'], ['intermediate', 'Intermediate', 'The everyday data engineering jobs'], ['advanced', 'Advanced', 'Pipelines, PySpark and code you can trust']];
+  root.LP_LESSONS = L;
+  if (typeof module !== 'undefined') module.exports = L;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Written by src/tools/make_outputs.js from running the lessons. Do not edit by hand. */
+(function (root) { root.LP_OUT = {
+ "pandas": "2.2.3",
+ "pandas3": "3.0.5",
+ "lessons": {
+  "b1": {
+   "steps": [
+    {
+     "out": "<class 'int'> <class 'float'> <class 'str'> <class 'bool'> <class 'NoneType'>"
+    },
+    {
+     "out": "False\nTrue\n105 15"
+    },
+    {
+     "out": "80.5\n43\n1001-A"
+    },
+    {
+     "out": "ValueError: invalid literal for int() with base 10: 'N/A'"
+    },
+    {
+     "out": "0.30000000000000004\n0.3\nTrue"
+    },
+    {
+     "out": "True\nFalse"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "34"
+    },
+    {
+     "out": "<class 'float'>"
+    },
+    {
+     "out": "1212"
+    }
+   ],
+   "exercise": {
+    "out": "59.97"
+   }
+  },
+  "b2": {
+   "steps": [
+    {
+     "out": "order_id\namount\n3\n['order_id', 'customer_id', 'amount', 'status']"
+    },
+    {
+     "out": "True\nFalse\nMissing: ['region']"
+    },
+    {
+     "out": "order_id\n{'source': 'orders.csv', 'key': 'order_id', 'load_type': 'incremental'}\nnot set"
+    },
+    {
+     "out": "KeyError: 'schedule'"
+    },
+    {
+     "out": "2\ncustomer_id"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "b"
+    },
+    {
+     "out": "2"
+    },
+    {
+     "out": "0"
+    }
+   ],
+   "exercise": {
+    "out": "4\nTrue"
+   }
+  },
+  "b3": {
+   "steps": [
+    {
+     "out": "Loading orders\nLoading customers\nLoading products\nDone"
+    },
+    {
+     "out": "large"
+    },
+    {
+     "out": "2 of 5 orders are 300 or more\nTotal: 1885.75"
+    },
+    {
+     "out": "1 orders\n2 customers\n3 products\norders has 10 rows\ncustomers has 5 rows"
+    },
+    {
+     "out": "Loading orders\nStopping: customers isn't ready"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "0\n1\n2"
+    },
+    {
+     "out": "6"
+    },
+    {
+     "out": "medium"
+    }
+   ],
+   "exercise": {
+    "out": "3"
+   }
+  },
+  "b4": {
+   "steps": [
+    {
+     "out": "120.0"
+    },
+    {
+     "out": "96.6\n84.53"
+    },
+    {
+     "out": "East\nNone"
+    },
+    {
+     "out": "order_id\ncustomer_name\namount"
+    },
+    {
+     "out": "['region']\n[]"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "8"
+    },
+    {
+     "out": "3\nNone"
+    },
+    {
+     "out": "11"
+    }
+   ],
+   "exercise": {
+    "out": "37.5"
+   }
+  },
+  "b5": {
+   "steps": [
+    {
+     "out": "'  east '\n'east'\nEast\norder_id"
+    },
+    {
+     "out": "False\nTrue\nFalse\nTrue"
+    },
+    {
+     "out": "Loaded 10 rows into orders\nTotal: 1,234.50\n25.6% of orders"
+    },
+    {
+     "out": "Avery Lee\norders | customers\n['2026', '01', '05']"
+    },
+    {
+     "out": "orders_2026_01.csv\norders_2026_02.csv\nTrue"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "'a b'"
+    },
+    {
+     "out": "['A', 'B', 'C']"
+    },
+    {
+     "out": "3 rows"
+    }
+   ],
+   "exercise": {
+    "out": "total_amount"
+   }
+  },
+  "b6": {
+   "steps": [
+    {
+     "out": "(10, 6)"
+    },
+    {
+     "out": "   order_id customer_id  order_date  amount   status region\n0      1001         C01  2026-01-05   250.0  Shipped   East\n1      1002         C02  2026-01-06    80.5     Open   West\n2      1003         C01  2026-01-09  1200.0  Shipped   East\n3      1004         C03  2026-01-10     NaN     Open  North\n4      1005         C04  2026-01-12    45.0  shipped   West"
+    },
+    {
+     "out": "['order_id', 'customer_id', 'order_date', 'amount', 'status', 'region']\norder_id         int64\ncustomer_id     object\norder_date      object\namount         float64\nstatus          object\nregion          object\ndtype: object",
+     "out3": "['order_id', 'customer_id', 'order_date', 'amount', 'status', 'region']\norder_id         int64\ncustomer_id        str\norder_date         str\namount         float64\nstatus             str\nregion             str\ndtype: object"
+    },
+    {
+     "out": "2640.74\nstatus\nShipped      4\nOpen         4\nshipped      1\nCancelled    1\nName: count, dtype: int64"
+    },
+    {
+     "out": "['East', 'West', 'North', 'East ', 'South']\n['Shipped', 'Open', 'shipped', 'Cancelled']\n5 regions"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "(10, 6)"
+    },
+    {
+     "out": "5"
+    },
+    {
+     "out": "4"
+    }
+   ],
+   "exercise": {
+    "out": "5\ntier\nGold      2\nSilver    2\nBronze    1\nName: count, dtype: int64"
+   }
+  },
+  "b7": {
+   "steps": [
+    {
+     "out": "   order_id  amount\n0      1001   250.0\n1      1002    80.5\n2      1003  1200.0"
+    },
+    {
+     "out": "[False, False, True, False, False, False, True, False, True, False]\n   order_id   amount\n2      1003  1200.00\n6      1007   310.25\n8      1009   640.00"
+    },
+    {
+     "out": "[1001, 1003]\n2 rows"
+    },
+    {
+     "out": "ValueError: The truth value of a Series is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all()."
+    },
+    {
+     "out": "[1002, 1004, 1006, 1008, 1010]\n   order_id   amount\n2      1003  1200.00\n8      1009   640.00\n6      1007   310.25"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "4"
+    },
+    {
+     "out": "4"
+    },
+    {
+     "out": "[1002, 1004]"
+    }
+   ],
+   "exercise": {
+    "out": "[1002]"
+   }
+  },
+  "i8": {
+   "steps": [
+    {
+     "out": "order_id       0\ncustomer_id    0\norder_date     0\namount         2\nstatus         0\nregion         0\ndtype: int64\n[1004, 1006]"
+    },
+    {
+     "out": "   order_id amount\n3      1004    N/A\n5      1006       \nobject",
+     "out3": "   order_id amount\n3      1004    N/A\n5      1006       \nstr"
+    },
+    {
+     "out": "2640.74\n8 of 10\n330.09"
+    },
+    {
+     "out": "264.07\n8 rows with an amount"
+    },
+    {
+     "out": "False\nTrue"
+    }
+   ],
+   "quiz": [
+    {
+     "out": "2"
+    },
+    {
+     "out": "8"
+    },
+    {
+     "out": "True"
+    }
+   ],
+   "exercise": {
+    "out": "[1004]"
+   }
+  }
+ }
+}; if (typeof module !== "undefined") module.exports = root.LP_OUT; })(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+/* Learn Python for Data: the page. Lessons come from lp_lessons.js, their outputs from lp_outputs.js (made by running
+   the code), the practice files from lp_data.js. Progress is a list of finished lesson ids in localStorage. */
+(function () {
+  'use strict';
+  const L = window.LP_LESSONS, O = window.LP_OUT, D = window.LP_DATA;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const KEY = 'lpy.';
+  const load = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const keep = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) { /* private mode: progress isn't kept */ } };
+  let done = new Set(load('done', []).filter(x => typeof x === 'string'));
+  const byId = id => L.find(l => l.id === id), inLevel = lv => L.filter(l => l.level === lv);
+  const number = l => L.indexOf(l) + 1;
+
+  /* a small Python highlighter: strings, comments, keywords */
+  const KW = 'def|return|if|elif|else|for|while|in|not|and|or|import|from|as|raise|True|False|None|lambda|is|continue|break|with|try|except|pass';
+  const RX = new RegExp('("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\')|(#[^\\n]*)|([rfbRFB]{0,2}"(?:\\\\.|[^"\\\\\\n])*"|[rfbRFB]{0,2}\'(?:\\\\.|[^\'\\\\\\n])*\')|\\b(' + KW + ')\\b|([^#"\'\\w]+|\\w+)', 'g');
+  const hl = code => code.replace(RX, (m, doc, com, str, kw) => doc || str ? '<span class="tok-str">' + esc(m) + '</span>' : com ? '<span class="tok-com">' + esc(m) + '</span>' : kw ? '<span class="tok-kw">' + esc(m) + '</span>' : esc(m));
+  const codeBox = (code, label, id) => '<div class="code"><div class="cb"><span>' + esc(label || 'Python') + '</span><button type="button" class="btn" data-copy="' + esc(id) + '">Copy</button></div><pre>' + hl(code) + '</pre></div>';
+  const outBox = (o, err) => '<div class="out' + (err ? ' err' : '') + '"><div class="ol">' + (err ? 'You’ll see an error ending with' : 'You should see') + '</div><pre>' + esc(o.out || '(nothing printed)') + '</pre></div>'
+    + (o.out3 ? '<details class="v3"><summary>pandas ' + esc(O.pandas3.split('.')[0]) + ' shows this a little differently</summary><pre>' + esc(o.out3) + '</pre></details>' : '');
+  const copies = {};
+
+  function download(name, text, type) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' })); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  /* the lesson as a Jupyter notebook: the why as text, every step as a cell, then the exercise to fill in */
+  function notebook(l) {
+    const md = s => ({ cell_type: 'markdown', metadata: {}, source: s.split('\n').map((x, i, a) => x + (i < a.length - 1 ? '\n' : '')) });
+    const py = s => ({ cell_type: 'code', metadata: {}, execution_count: null, outputs: [], source: s.split('\n').map((x, i, a) => x + (i < a.length - 1 ? '\n' : '')) });
+    const cells = [md('# ' + number(l) + '. ' + l.title + '\n\n' + l.why + '\n\nYou’ll learn:\n' + l.learn.map(x => '- ' + x).join('\n') + (l.files ? '\n\nPut ' + l.files.join(' and ') + ' in the same folder as this notebook.' : ''))];
+    l.steps.forEach((s, i) => { cells.push(md('## ' + (i + 1) + '. ' + s.title + '\n\n' + s.text + (s.error ? '\n\n*This one stops with an error on purpose.*' : ''))); cells.push(py(s.code)); });
+    cells.push(md('## Exercise\n\n' + l.exercise.task + '\n\nHint: ' + l.exercise.hint), py(l.exercise.start.replace(/\n+$/, '')));
+    return JSON.stringify({ cells, metadata: { kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' }, language_info: { name: 'python' } }, nbformat: 4, nbformat_minor: 4 }, null, 1);
+  }
+
+  /* ---------- home ---------- */
+  function home() {
+    $('crumbs').innerHTML = '';
+    const next = L.find(l => !done.has(l.id));
+    const level = ([lv, name, sub]) => {
+      const ls = inLevel(lv), soon = L.soon.filter(s => s[0] === lv), n = ls.filter(l => done.has(l.id)).length, all = ls.length + soon.length;
+      return '<section class="card level" aria-labelledby="lv-' + lv + '"><h2 id="lv-' + lv + '">' + esc(name) + ' <span class="sub">' + n + ' of ' + all + ' done</span></h2><p class="sub">' + esc(sub) + '</p>'
+        + '<div class="bar" role="img" aria-label="' + n + ' of ' + all + ' lessons done"><i style="width:' + (all ? Math.round(n / all * 100) : 0) + '%"></i></div><ul class="lessons">'
+        + ls.map(l => '<li class="' + (done.has(l.id) ? 'done' : '') + '"><a href="#/' + l.id + '"><span class="num" aria-hidden="true">' + (done.has(l.id) ? '✓' : number(l)) + '</span><span class="t">' + esc(l.title) + (done.has(l.id) ? '<span class="sr"> (done)</span>' : '') + '</span><span class="m">' + l.minutes + ' min</span></a></li>').join('')
+        + soon.map(s => '<li><span class="soon"><span class="num" aria-hidden="true">·</span><span class="t">' + esc(s[1]) + '</span><span class="m">coming soon</span></span></li>').join('') + '</ul></section>';
+    };
+    $('view').innerHTML = '<section class="card"><h2>How it works</h2><div class="howto">'
+      + '<div><b class="n">1</b><p>Open Jupyter (or VS Code, or a Databricks notebook) and put the <b>practice files</b> in the same folder as your notebook.</p></div>'
+      + '<div><b class="n">2</b><p>In each lesson, read a step, <b>type or copy the code</b> and run it. Compare what you get with “You should see”.</p></div>'
+      + '<div><b class="n">3</b><p>Answer the <b>“What will this print?”</b> questions before you run them, then do the <b>exercise</b> yourself. The hint and solution are there if you need them.</p></div></div>'
+      + '<div class="btnrow">' + Object.keys(D.files).map(f => '<button type="button" class="btn" data-file="' + esc(f) + '">Download ' + esc(f) + '</button>').join('')
+      + (next ? '<a class="btn primary" href="#/' + next.id + '">' + (done.size ? 'Continue: ' : 'Start: ') + number(next) + '. ' + esc(next.title) + '</a>' : '') + '</div></section>'
+      + '<div class="levels">' + L.LEVELS.map(level).join('') + '</div>';
+  }
+
+  /* ---------- a lesson ---------- */
+  function lesson(l) {
+    const o = O.lessons[l.id], i = L.indexOf(l), nxt = L[i + 1], prev = L[i - 1], lv = L.LEVELS.find(x => x[0] === l.level);
+    $('crumbs').innerHTML = '<a href="#/">All lessons</a> › ' + esc(lv[1]) + ' › ' + esc(l.title);
+    const steps = l.steps.map((s, k) => { copies[l.id + 's' + k] = s.code; return '<li class="lstep"><div class="sh"><b>' + (k + 1) + '</b><h3>' + esc(s.title) + '</h3></div><p>' + esc(s.text) + '</p>' + codeBox(s.code, 'Step ' + (k + 1), l.id + 's' + k) + outBox(o.steps[k], s.error) + '</li>'; }).join('');
+    const quiz = l.quiz.map((q, k) => {
+      const opts = [q.answer].concat(q.wrong), order = opts.map((x, j) => j).sort((a, b) => ((a * 7 + k * 3 + l.id.length) % 5) - ((b * 7 + k * 3 + l.id.length) % 5));   // the same order every time, not always first
+      return '<div class="q" data-q="' + k + '">' + codeBox(q.code, 'Question ' + (k + 1), l.id + 'q' + k) + '<fieldset><legend>' + esc(q.q) + '</legend>'
+        + order.map(j => '<label><input type="radio" name="' + l.id + 'q' + k + '" value="' + j + '"><pre>' + esc(opts[j]) + '</pre></label>').join('') + '</fieldset>'
+        + '<div class="btnrow"><button type="button" class="btn" data-check="' + k + '">Check</button></div><div class="qmsg" aria-live="polite"></div></div>';
+    }).join('');
+    copies[l.id + 'start'] = l.exercise.start; copies[l.id + 'sol'] = l.exercise.solution;
+    $('view').innerHTML = '<section class="card lhead"><span class="pill">' + esc(lv[1]) + ' · lesson ' + number(l) + '</span><h2>' + esc(l.title) + '</h2>'
+      + '<div class="meta"><span>About ' + l.minutes + ' minutes</span>' + (done.has(l.id) ? '<span class="msg ok">✓ Done</span>' : '') + '</div>'
+      + '<p>' + esc(l.why) + '</p><h3>You’ll learn</h3><ul class="learn">' + l.learn.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'
+      + '<div class="btnrow">' + (l.files || []).map(f => '<button type="button" class="btn" data-file="' + esc(f) + '">Download ' + esc(f) + '</button>').join('')
+      + '<button type="button" class="btn" data-nb="' + l.id + '">Download this lesson as a notebook (.ipynb)</button></div></section>'
+      + '<section class="card" aria-labelledby="h-steps"><h2 id="h-steps">Step by step</h2><ol class="steps">' + steps + '</ol></section>'
+      + '<section class="card quiz" aria-labelledby="h-quiz"><h2 id="h-quiz">What will this print?</h2><p>Decide before you run it, then run it to see.' + (l.files ? ' These use the variables from the steps above, so run those first.' : '') + '</p>' + quiz + '</section>'
+      + '<section class="card ex" aria-labelledby="h-ex"><h2 id="h-ex">Your turn</h2><p>' + esc(l.exercise.task) + '</p>' + codeBox(l.exercise.start.replace(/\n+$/, ''), 'Start from this', l.id + 'start')
+      + '<label for="mine"><b>Paste what your code printed</b> and the page will compare it.</label><textarea id="mine" spellcheck="false" placeholder="your output"></textarea>'
+      + '<div class="btnrow"><button type="button" class="btn primary" id="compare">Compare</button><button type="button" class="btn" id="hint" aria-expanded="false">Show a hint</button><button type="button" class="btn" id="sol" aria-expanded="false">Show the solution</button></div>'
+      + '<div id="exMsg" aria-live="polite"></div><div class="reveal" id="hintBox" hidden><p><b>Hint:</b> ' + esc(l.exercise.hint) + '</p></div>'
+      + '<div class="reveal" id="solBox" hidden>' + codeBox(l.exercise.solution, 'A solution (yours can differ and still be right)', l.id + 'sol') + outBox(o.exercise) + '</div></section>'
+      + '<section class="card" aria-labelledby="h-mis"><h2 id="h-mis">Common mistakes</h2><ul class="learn">' + l.mistakes.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'
+      + '<h3>Now you can…</h3><p>' + esc(l.done) + '</p></section>'
+      + '<nav class="lnav" aria-label="Lessons">' + (prev ? '<a class="btn" href="#/' + prev.id + '">← ' + esc(prev.title) + '</a>' : '<a class="btn" href="#/">← All lessons</a>')
+      + '<button type="button" class="btn ' + (done.has(l.id) ? 'done' : '') + '" id="markDone" aria-pressed="' + done.has(l.id) + '">' + (done.has(l.id) ? '✓ Done' : 'Mark as done') + '</button>'
+      + (nxt ? '<a class="btn primary" href="#/' + nxt.id + '">' + esc(nxt.title) + ' →</a>' : '<a class="btn primary" href="#/">All lessons</a>') + '</nav>';
+
+    $('hint').onclick = () => { const b = $('hintBox'); b.hidden = !b.hidden; $('hint').setAttribute('aria-expanded', String(!b.hidden)); };
+    $('sol').onclick = () => { const b = $('solBox'); b.hidden = !b.hidden; $('sol').setAttribute('aria-expanded', String(!b.hidden)); $('sol').textContent = b.hidden ? 'Show the solution' : 'Hide the solution'; };
+    $('compare').onclick = () => {
+      const norm = t => String(t).replace(/\r/g, '').split('\n').map(x => x.replace(/\s+$/, '')).join('\n').replace(/^\n+|\n+$/g, '');
+      const mine = norm($('mine').value), want = [o.exercise.out, o.exercise.out3].filter(Boolean).map(norm);
+      $('exMsg').innerHTML = !mine ? '<p class="msg warn">Paste what your code printed first.</p>' : want.indexOf(mine) >= 0
+        ? '<p class="msg ok">✓ That matches. Nicely done.' + (done.has(l.id) ? '' : ' Mark the lesson as done below when you’re ready.') + '</p>'
+        : '<p class="msg err">Not quite: it differs from what the solution prints. Check the numbers and spacing, look at the hint, or compare with the solution.</p>';
+    };
+    $('markDone').onclick = () => { if (done.has(l.id)) done.delete(l.id); else done.add(l.id); keep('done', Array.from(done)); lesson(l); $('markDone').focus(); };
+  }
+  function checkQuiz(l, k) {
+    const q = l.quiz[k], box = document.querySelector('[data-q="' + k + '"]'), picked = box.querySelector('input:checked'), msg = box.querySelector('.qmsg');
+    if (!picked) { msg.innerHTML = '<p class="msg warn">Choose an answer first.</p>'; return; }
+    box.querySelectorAll('label').forEach(x => x.classList.remove('right', 'wrong'));
+    const right = picked.value === '0';
+    picked.closest('label').classList.add(right ? 'right' : 'wrong');
+    const tries = Number(box.dataset.tries || 0) + (right ? 0 : 1); box.dataset.tries = tries;
+    /* a wrong answer gets a nudge first; the reason comes with the right answer, or after two tries */
+    msg.innerHTML = '<p class="msg ' + (right ? 'ok' : 'err') + '">' + (right ? '✓ Right. ' + esc(q.explain) : tries < 2 ? 'Not this one. Look again at the code, or run it to see.' : 'Not this one either. Here’s why: ' + esc(q.explain)) + '</p>';
+  }
+
+  function route() {
+    const id = location.hash.replace(/^#\/?/, ''), l = byId(id);
+    if (l) lesson(l); else home();
+    document.title = (l ? l.title + ' · ' : '') + 'Learn Python for Data';
+    window.scrollTo(0, 0); $('view').focus({ preventScroll: true });
+  }
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-copy]'), f = e.target.closest('[data-file]'), nb = e.target.closest('[data-nb]'), ch = e.target.closest('[data-check]');
+    if (c) { const text = copies[c.dataset.copy]; const ok = () => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy'; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => { c.textContent = 'Select and copy'; }); else c.textContent = 'Select and copy'; }
+    if (f) download(f.dataset.file, D.files[f.dataset.file], 'text/csv');
+    if (nb) { const l = byId(nb.dataset.nb); download(String(number(l)).padStart(2, '0') + '_' + l.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '.ipynb', notebook(l), 'application/json'); }
+    if (ch) checkQuiz(byId(location.hash.replace(/^#\/?/, '')), Number(ch.dataset.check));
+  });
+  $('pdv').textContent = O.pandas;
+  window.addEventListener('hashchange', route);
+  route();
+  window.LP_UI = { notebook };
+})();
+
+</script>
+</body>
+</html>
