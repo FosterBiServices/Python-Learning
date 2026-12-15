@@ -6,6 +6,7 @@ after the steps, each in a copy of the lesson's namespace. The exercise solution
 import contextlib, io, json, os, sys, traceback
 lessons = json.load(open(sys.argv[1], encoding="utf-8"))
 os.chdir(sys.argv[2])
+sys.path.insert(0, os.getcwd())   # like a notebook: a module next to it can be imported
 import pandas as pd
 pd.set_option("display.width", 80)
 

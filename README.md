@@ -18,4 +18,4 @@ Jupyter, VS Code or Databricks).
 |---|---|
 | Basic | Bring in your own data · Look at a table · Values and types · Lists and dictionaries · Loops and conditions · Functions · Working with text · Choosing columns and filtering rows |
 | Intermediate | Missing values (and the N/A trap) · Converting types safely · Group and aggregate · Merge two tables · Check referential integrity · Validate data types · Every file in a folder · Errors and logging · Keep the latest row per key |
-| Advanced | *coming:* window functions, PySpark, incremental loads, Delta MERGE, config-driven loops, APIs, reusable code with tests, speed |
+| Advanced | Window functions · Incremental loads with a watermark · One job for a list of tables · APIs: paging and retries · Reusable code with tests · Speed: columns, not rows; big files in chunks · *coming:* PySpark, Delta MERGE |

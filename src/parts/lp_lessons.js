@@ -873,10 +873,388 @@ print(sorted(first["order_id"].tolist()))` },
     done: 'You can keep one row per key, the latest, and get the same answer every time.'
   });
 
+  L.push({
+    id: 'a1', level: 'advanced', title: 'Window functions', minutes: 30, files: ['orders.csv'],
+    learn: ['Looking at other rows of the same group: the previous value, a running total, a rank', 'transform: a group result on every row, without losing rows', 'Why the order of the rows matters, and how to set it'],
+    why: 'Grouping squeezes many rows into one; window functions keep every row and add something about its group: the order before this one, the running total so far, the rank in its region. In SQL these are OVER (PARTITION BY ... ORDER BY ...); in pandas, groupby with shift, cumsum, rank and transform.',
+    steps: [
+      { title: 'The previous row in each group', text: 'Sort first, so “previous” means earlier. shift(1) moves each value down one row within each customer; the first order of a customer has nothing before it (NaN).', code: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv").sort_values(["customer_id", "order_date"])
+orders["previous_amount"] = orders.groupby("customer_id")["amount"].shift(1)
+print(orders[["customer_id", "order_date", "amount", "previous_amount"]].head(6).to_string(index=False))` },
+      { title: 'A running total', text: 'cumsum adds up as it goes, starting again for each customer. A missing amount stays missing on its own row, and adds nothing to the total.', code: R`orders["running_total"] = orders.groupby("customer_id")["amount"].cumsum()
+print(orders.loc[orders["customer_id"] == "C01", ["order_date", "amount", "running_total"]].to_string(index=False))` },
+      { title: 'A rank within the group', text: 'rank numbers the rows within each group: here 1 = the biggest order of each region. method="min" gives ties the same rank.', code: R`orders["region"] = orders["region"].str.strip()
+orders["rank_in_region"] = orders.groupby("region")["amount"].rank(method="min", ascending=False)
+print(orders.sort_values(["region", "rank_in_region"])[["region", "order_id", "amount", "rank_in_region"]].head(5).to_string(index=False))` },
+      { title: 'Days since the previous order', text: 'With real dates, diff() is the difference from the row before, in the same group. .dt.days turns it into a number of days.', code: R`orders["order_date"] = pd.to_datetime(orders["order_date"])
+orders["days_since_last"] = orders.groupby("customer_id")["order_date"].diff().dt.days
+print(orders.loc[orders["customer_id"].isin(["C01", "C02"]), ["customer_id", "order_date", "days_since_last"]].to_string(index=False))` },
+      { title: 'A group total on every row', text: 'agg gives one row per group; transform gives the same result on every row of the group, so you can compare a row with its group: here each order’s share of its region.', code: R`orders["region_total"] = orders.groupby("region")["amount"].transform("sum")
+orders["share"] = (orders["amount"] / orders["region_total"] * 100).round(1)
+print(len(orders), "rows")
+print(orders.loc[orders["region"] == "East", ["order_id", "amount", "region_total", "share"]].to_string(index=False))` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(len(orders.groupby("region")["amount"].transform("sum")))`, answer: '10', wrong: ['4', '5', '1'], explain: 'transform keeps one value per row; agg would give one per region.' },
+      { q: 'What does this print?', code: R`print(pd.Series([5, 7, 9]).shift(1).tolist())`, answer: '[nan, 5.0, 7.0]', wrong: ['[5, 7, 9]', '[7, 9, nan]', '[0, 5, 7]'], explain: 'Each value moves down one; the first has nothing before it. The NaN makes the numbers decimals.' },
+      { q: 'What does this print?', code: R`print(pd.Series([10, 30, 30, 20]).rank(method="min", ascending=False).tolist())`, answer: '[4.0, 1.0, 1.0, 3.0]', wrong: ['[4.0, 1.0, 2.0, 3.0]', '[1.0, 3.0, 3.0, 2.0]', '[4.0, 1.5, 1.5, 3.0]'], explain: 'The two 30s share first place; the next value gets rank 3, not 2.' }
+    ],
+    exercise: { task: 'Number each customer’s orders 1, 2, 3… by order date, then print the numbers for customer C01 as a list.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+`, hint: 'Sort by customer_id and order_date, then groupby("customer_id").cumcount() + 1 (cumcount starts at 0).', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv").sort_values(["customer_id", "order_date"])
+orders["order_no"] = orders.groupby("customer_id").cumcount() + 1
+print(orders.loc[orders["customer_id"] == "C01", "order_no"].tolist())` },
+    own: { text: 'For each value of your category, in date order: the previous value and the running total of your number column.', code: '{READ}\ndf["_when"] = pd.to_datetime(df[{DATE}], errors="coerce")\ndf = df.sort_values([{CAT}, "_when"])\ndf["previous"] = df.groupby({CAT})[{NUM}].shift(1)\ndf["running_total"] = df.groupby({CAT})[{NUM}].cumsum()\nprint(df[[{CAT}, {DATE}, {NUM}, "previous", "running_total"]].head(10).to_string(index=False))' },
+    mistakes: ['Not sorting first: “previous” and “running” follow the rows as they happen to be.', 'Using agg when you need every row: use transform.', 'A running total over a number column read as text: it joins the text.', 'Forgetting that the first row of each group has no previous value.'],
+    done: 'You can add previous values, running totals, ranks and group totals to every row, in the order you choose.'
+  });
+
+  L.push({
+    id: 'a3', level: 'advanced', title: 'Incremental loads with a watermark', minutes: 30, files: ['orders.csv'],
+    learn: ['A watermark: the newest date (or id) you’ve already loaded, kept in a small file', 'Loading only rows after it, and moving it only when the load worked', 'Running twice safely, late rows, and the very first run'],
+    why: 'Reloading everything every night gets slow and expensive as tables grow. An incremental load takes only what’s new since last time. The whole trick is remembering where you got to, and never moving that mark until the new rows are safely stored.',
+    steps: [
+      { title: 'Where the last load got to', text: 'The watermark lives in a small JSON file: one entry per table. Here we pretend the last load reached 10 January. json turns a dictionary into text and back.', code: R`import json
+from pathlib import Path
+import pandas as pd
+
+state_file = Path("load_state.json")
+state_file.write_text(json.dumps({"orders": "2026-01-10"}))
+state = json.loads(state_file.read_text())
+print(state)` },
+      { title: 'Only the new rows', text: 'parse_dates reads order_date as real dates. Rows after the watermark are new. (Dates written year-month-day would also compare correctly as text; other formats wouldn’t.)', code: R`orders = pd.read_csv("orders.csv", parse_dates=["order_date"])
+mark = pd.Timestamp(state["orders"])
+new = orders[orders["order_date"] > mark]
+print(len(new), "new row(s) after", mark.date())
+print(new["order_id"].tolist())` },
+      { title: 'Move the mark after the load', text: 'Store the new rows first (here, just a list). Only then save the newest date as the new watermark: if the load fails halfway, the mark stays put and the next run tries again.', code: R`loaded = []
+loaded.extend(new["order_id"].tolist())          # in real life: write to the table
+state["orders"] = str(new["order_date"].max().date())
+state_file.write_text(json.dumps(state))
+print("Watermark is now", json.loads(state_file.read_text())["orders"])` },
+      { title: 'Running again loads nothing', text: 'With the mark moved, the same file gives no new rows. A load you can run twice without doubling data is called idempotent, and it’s what makes reruns safe.', code: R`mark = pd.Timestamp(json.loads(state_file.read_text())["orders"])
+print(len(orders[orders["order_date"] > mark]), "new row(s)")` },
+      { title: 'Late rows: look back a little', text: 'Rows can arrive late with an older date. Looking back a couple of days catches them; then you must drop the ones already loaded, by key, or they’re loaded twice.', code: R`since = mark - pd.Timedelta(days=5)
+window = orders[orders["order_date"] > since]
+fresh = window[~window["order_id"].isin(loaded)]
+print(len(window), "row(s) in the window,", len(fresh), "not loaded yet")` },
+      { title: 'The first run', text: 'A table with no watermark yet gets a full load. get() with a default handles it in one line.', code: R`start = state.get("customers")
+print("Full load" if start is None else "Load after " + start)` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print("2026-01-09" > "2026-01-10")`, answer: 'False', wrong: ['True', 'An error', '2026-01-10'], explain: 'Year-month-day text compares like dates, character by character.' },
+      { q: 'What does this print?', code: R`print("12/1/2026" > "2/1/2026")`, answer: 'False', wrong: ['True', 'An error', '12/1/2026'], explain: 'As text, "1" comes before "2", so 12 December looks earlier than 2 January. Convert to dates.' },
+      { q: 'What does this print?', code: R`print(json.loads('{"orders": "2026-01-25"}')["orders"])`, answer: '2026-01-25', wrong: ['{"orders": "2026-01-25"}', 'orders', 'None'], explain: 'json.loads turns the text into a dictionary; ["orders"] looks the value up.' }
+    ],
+    exercise: { task: 'The watermark is 2026-01-20. Print the order_ids that are new, then the new watermark.', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv", parse_dates=["order_date"])
+mark = pd.Timestamp("2026-01-20")
+`, hint: 'Filter order_date > mark, print the order_id list, then str(new["order_date"].max().date()).', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv", parse_dates=["order_date"])
+mark = pd.Timestamp("2026-01-20")
+new = orders[orders["order_date"] > mark]
+print(new["order_id"].tolist())
+print(str(new["order_date"].max().date()))` },
+    own: { text: 'Your date column as a watermark: where a load would have got to, and how many rows came after the middle date.', code: '{READ}\nwhen = pd.to_datetime(df[{DATE}], errors="coerce")\nprint("Newest date (the watermark after a full load):", when.max())\nmiddle = when.quantile(0.5)\nprint((when > middle).sum(), "row(s) after", middle, "would be the next load")' },
+    mistakes: ['Saving the new watermark before the rows are stored: a failed load skips data for ever.', 'Comparing dates as text in a month-first format.', 'Using “today” as the watermark: rows stamped later than they arrive are missed. Use the newest date you actually loaded.', 'A look-back without removing rows already loaded: they’re loaded twice.'],
+    done: 'You can load only what’s new, keep the mark safe, rerun without duplicates and catch late rows.'
+  });
+
+  L.push({
+    id: 'a5', level: 'advanced', title: 'One job for a list of tables', minutes: 30, files: ['orders.csv', 'customers.csv'],
+    learn: ['A config: the tables and their settings as data, not code', 'One function that does the job for one table, and a loop that runs it for all', 'One table failing without stopping the others, and a summary at the end'],
+    why: 'Ten tables loaded by ten copies of the same code become ten slightly different jobs. One function plus a list of settings (metadata-driven, as data engineers say) means a new table is a new line, and a fix is made once.',
+    steps: [
+      { title: 'The tables, as a list of settings', text: 'Each dictionary describes one table: where it comes from, its key, the columns it must have. products.csv doesn’t exist, on purpose.', code: R`import pandas as pd
+from pathlib import Path
+
+CONFIG = [
+    {"name": "orders", "file": "orders.csv", "key": "order_id", "required": ["order_id", "customer_id", "amount"]},
+    {"name": "customers", "file": "customers.csv", "key": "customer_id", "required": ["customer_id", "tier"]},
+    {"name": "products", "file": "products.csv", "key": "product_id", "required": ["product_id"]},
+]
+print(len(CONFIG), "tables:", [c["name"] for c in CONFIG])` },
+      { title: 'One function for one table', text: 'Everything a table needs happens here, driven by its settings: read, check the columns, check the key. Problems raise an error with a clear message.', code: R`def load_table(cfg):
+    """Read one table and check it against its settings."""
+    df = pd.read_csv(cfg["file"])
+    missing = [c for c in cfg["required"] if c not in df.columns]
+    if missing:
+        raise ValueError(f"missing column(s) {missing}")
+    if not df[cfg["key"]].is_unique:
+        raise ValueError(f"{cfg['key']} isn't unique")
+    return df
+
+print(load_table(CONFIG[1]).shape)` },
+      { title: 'The loop: one failure doesn’t stop the rest', text: 'try / except around each table: a failure is recorded and the loop goes on. The results list says what happened to each one.', code: R`results, tables = [], {}
+for cfg in CONFIG:
+    try:
+        tables[cfg["name"]] = load_table(cfg)
+        results.append({"table": cfg["name"], "status": "ok", "rows": len(tables[cfg["name"]]), "error": ""})
+    except Exception as e:
+        results.append({"table": cfg["name"], "status": "failed", "rows": 0, "error": f"{type(e).__name__}: {e}"})
+print(pd.DataFrame(results).to_string(index=False))` },
+      { title: 'Fail the run at the end', text: 'Carrying on is right for the other tables; finishing “successfully” isn’t. After the loop, stop if anything failed, so the scheduler shows a failure.', code: R`failed = [r["table"] for r in results if r["status"] == "failed"]
+if failed:
+    raise RuntimeError(f"{len(failed)} of {len(CONFIG)} table(s) failed: {failed}")`, error: true },
+      { title: 'A new table is a new line', text: 'Add a dictionary and the same code handles it. Here a second view of customers that needs a region column, which it doesn’t have.', code: R`CONFIG.append({"name": "customers_by_region", "file": "customers.csv", "key": "customer_id", "required": ["customer_id", "region"]})
+try:
+    load_table(CONFIG[-1])
+except ValueError as e:
+    print(CONFIG[-1]["name"], "->", e)` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print([c["key"] for c in CONFIG[:2]])`, answer: "['order_id', 'customer_id']", wrong: ["['orders', 'customers']", "['order_id']", 'An error'], explain: 'The key of each of the first two settings.' },
+      { q: 'What does this print?', code: R`print(sum(r["rows"] for r in results))`, answer: '15', wrong: ['10', '5', '0'], explain: '10 orders and 5 customers; products failed with 0 rows.' },
+      { q: 'What does this print?', code: R`print(list(tables))`, answer: "['orders', 'customers']", wrong: ["['orders', 'customers', 'products']", '[]', "['products']"], explain: 'Only the tables that loaded were stored; a list of a dictionary gives its keys.' }
+    ],
+    exercise: { task: 'Using CONFIG, print the names of the tables whose file exists.', start: R`from pathlib import Path
+
+CONFIG = [
+    {"name": "orders", "file": "orders.csv"},
+    {"name": "customers", "file": "customers.csv"},
+    {"name": "products", "file": "products.csv"},
+]
+`, hint: 'A list comprehension with Path(c["file"]).exists() as the condition.', solution: R`from pathlib import Path
+
+CONFIG = [
+    {"name": "orders", "file": "orders.csv"},
+    {"name": "customers", "file": "customers.csv"},
+    {"name": "products", "file": "products.csv"},
+]
+print([c["name"] for c in CONFIG if Path(c["file"]).exists()])` },
+    own: { text: 'Your file as one entry in a config, checked by the same kind of function. Add more entries for your other files.', code: 'import pandas as pd\n\nCONFIG = [\n    {"name": "my_table", "key": {ID}, "required": [{ID}, {NUM}]},\n]\n\ndef check_table(df, cfg):\n    missing = [c for c in cfg["required"] if c not in df.columns]\n    if missing:\n        return f"missing column(s) {missing}"\n    if not df[cfg["key"]].is_unique:\n        return f"{cfg[\'key\']} isn\'t unique"\n    return "ok"\n\n{READ_LINE}\nfor cfg in CONFIG:\n    print(cfg["name"], len(df), "rows:", check_table(df, cfg))' },
+    mistakes: ['Copying the job per table instead of adding a line of settings.', 'Letting one bad table stop all the others.', 'Catching every failure and then reporting success: fail the run at the end.', 'Settings spread through the code: keep them in one list (or a file, or a control table).'],
+    done: 'You can drive one job from a list of tables, keep going past a failure, and still end the run honestly.'
+  });
+
+  L.push({
+    id: 'a6', level: 'advanced', title: 'APIs: paging and retries', minutes: 30, files: ['orders.csv'],
+    learn: ['What an API sends back (JSON) and how it becomes a table', 'Paging: asking again until there are no more pages', 'Retrying a call that failed for a moment, with a wait that grows'],
+    why: 'Many sources are APIs rather than files: a CRM, a ticketing system, a payments service. They hand data out a page at a time and fail now and then. Code that pages through to the end and retries sensibly is what makes an API load reliable.',
+    steps: [
+      { title: 'JSON is dictionaries and lists', text: 'An API answers with JSON text. json.loads turns it into Python dictionaries and lists; json_normalize turns a list of them into a table, nested parts becoming customer.tier and so on.', code: R`import json
+import pandas as pd
+
+reply = '{"data": [{"id": 1, "customer": {"id": "C01", "tier": "Gold"}}, {"id": 2, "customer": {"id": "C02", "tier": "Silver"}}], "next_page": null}'
+body = json.loads(reply)
+print(type(body["data"]), len(body["data"]))
+print(pd.json_normalize(body["data"]))` },
+      { title: 'A pretend API', text: 'So the lesson runs without a network, this function plays the API: it hands out the orders 4 at a time and says which page comes next. It also fails once on page 2, as real services do. With a real API, requests.get(url, params={"page": n}, timeout=30).json() takes its place.', code: R`orders = pd.read_csv("orders.csv")
+calls = {"count": 0}
+
+def get_page(page, size=4):
+    """Pretend API: one page of orders, and the number of the next page (None at the end)."""
+    calls["count"] += 1
+    if page == 2 and calls["count"] == 2:
+        raise TimeoutError("the server took too long")
+    rows = orders.iloc[(page - 1) * size: page * size]
+    more = page * size < len(orders)
+    return {"data": json.loads(rows.to_json(orient="records")), "next_page": page + 1 if more else None}
+
+print(get_page(1)["next_page"], len(get_page(3)["data"]))` },
+      { title: 'Retry with a growing wait', text: 'A short failure often goes away. Try again a few times, waiting longer each time (1, 2, 4… seconds in real life; tiny here). After the last try, let the error stop the run.', code: R`import time
+
+def with_retries(call, attempts=3, wait=0.01):
+    for attempt in range(1, attempts + 1):
+        try:
+            return call()
+        except TimeoutError as e:
+            if attempt == attempts:
+                raise
+            print(f"try {attempt} failed ({e}); waiting and trying again")
+            time.sleep(wait * 2 ** (attempt - 1))
+
+calls["count"] = 1    # so the next call of page 2 fails once
+print(len(with_retries(lambda: get_page(2))["data"]), "rows on page 2")` },
+      { title: 'Page until the end', text: 'Ask for page 1, then whatever page the answer says is next, until it says None. Collect every page’s rows in one list.', code: R`calls["count"] = 0
+rows, page = [], 1
+while page is not None:
+    answer = with_retries(lambda: get_page(page))
+    rows.extend(answer["data"])
+    print("page", page, ":", len(answer["data"]), "rows")
+    page = answer["next_page"]
+print(len(rows), "rows in all")` },
+      { title: 'Into a table, and check', text: 'The rows become a DataFrame. Check you got what the source has: the count, and no repeated ids (a page asked for twice would repeat them).', code: R`api_orders = pd.DataFrame(rows)
+print(api_orders.shape)
+print(api_orders["order_id"].is_unique, len(api_orders) == len(orders))` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(json.loads('[1, 2, 3]')[1])`, answer: '2', wrong: ['1', "'2'", '[1, 2, 3]'], explain: 'A JSON list becomes a Python list; position 1 is the second item.' },
+      { q: 'What does this print?', code: R`print(list(pd.json_normalize([{"a": {"b": 1}}]).columns))`, answer: "['a.b']", wrong: ["['a']", "['b']", "['a', 'b']"], explain: 'Nested keys are joined with a dot.' },
+      { q: 'What does this print?', code: R`print([0.01 * 2 ** (n - 1) for n in [1, 2, 3]])`, answer: '[0.01, 0.02, 0.04]', wrong: ['[0.01, 0.01, 0.01]', '[0.01, 0.02, 0.03]', '[0.02, 0.04, 0.08]'], explain: 'The wait doubles each time: that’s exponential backoff.' }
+    ],
+    exercise: { task: 'With get_page as defined below (no failures this time), page through to the end and print the total number of rows.', start: R`import json
+import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+
+def get_page(page, size=3):
+    rows = orders.iloc[(page - 1) * size: page * size]
+    more = page * size < len(orders)
+    return {"data": json.loads(rows.to_json(orient="records")), "next_page": page + 1 if more else None}
+`, hint: 'page = 1; while page is not None: add len(answer["data"]) and move to answer["next_page"].', solution: R`import json
+import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+
+def get_page(page, size=3):
+    rows = orders.iloc[(page - 1) * size: page * size]
+    more = page * size < len(orders)
+    return {"data": json.loads(rows.to_json(orient="records")), "next_page": page + 1 if more else None}
+
+total, page = 0, 1
+while page is not None:
+    answer = get_page(page)
+    total += len(answer["data"])
+    page = answer["next_page"]
+print(total)` },
+    own: { text: 'Your first rows as the JSON an API would send, and back into a table: the round trip every API load makes.', code: '{READ}\nimport json\n\npayload = df.head(3).to_json(orient="records", date_format="iso")\nprint(payload[:300])\nback = pd.json_normalize(json.loads(payload))\nprint(back.shape)' },
+    mistakes: ['Stopping after the first page: check the answer for a next page.', 'Retrying everything forever: a few tries, a growing wait, then fail.', 'Retrying errors that won’t go away (a wrong password, a bad request): retry only the temporary ones.', 'No timeout on the call: one stuck request hangs the whole job.'],
+    done: 'You can turn an API’s answers into a table, page through to the end, and ride out short failures.'
+  });
+
+  L.push({
+    id: 'a7', level: 'advanced', title: 'Reusable code with tests', minutes: 30, files: ['orders.csv'],
+    learn: ['Small functions that each do one job', 'assert: a test that checks a result, and what a failing one tells you', 'A module: your functions in a .py file you import from any notebook'],
+    why: 'The cleaning code you copy from notebook to notebook drifts apart. Put it in functions, in one file, with a few tests, and every notebook uses the same tested version. When a file changes shape, a test fails before a report does.',
+    steps: [
+      { title: 'Functions that each do one job', text: 'Each function takes something in and gives something back, and touches nothing else. That’s what makes them easy to test.', code: R`import pandas as pd
+
+def clean_columns(df):
+    """Column names trimmed, lower case, spaces as _."""
+    out = df.copy()
+    out.columns = [str(c).strip().lower().replace(" ", "_") for c in out.columns]
+    return out
+
+def to_amount(s):
+    """Text like $1,250.50 or (15.00) as numbers; anything else becomes NaN."""
+    clean = s.astype(str).str.replace(r"[$,]", "", regex=True).str.replace(r"^\((.*)\)$", r"-\1", regex=True)
+    return pd.to_numeric(clean, errors="coerce")
+
+print(clean_columns(pd.DataFrame(columns=[" Order ID", "AMOUNT"])).columns.tolist())
+print(to_amount(pd.Series(["$1,250.50", "(15.00)", "N/A"])).tolist())` },
+      { title: 'A test is an assert', text: 'assert checks that something is true and does nothing when it is. Write down what the function must do, with the awkward cases.', code: R`assert clean_columns(pd.DataFrame(columns=[" A b "])).columns.tolist() == ["a_b"]
+assert to_amount(pd.Series(["$1,250.50"])).tolist() == [1250.5]
+assert to_amount(pd.Series(["(15.00)"])).tolist() == [-15.0]
+print("all checks passed")` },
+      { title: 'A failing test', text: 'When an assert is false it stops with AssertionError and your message. Here the expectation says % signs should be removed, and the function doesn’t do that yet.', code: R`result = to_amount(pd.Series(["12%"])).tolist()
+assert result == [12.0], f"expected [12.0], got {result}"`, error: true },
+      { title: 'Tests as functions', text: 'Name each test test_something and run them all in one go. This is exactly the shape pytest (the usual test tool) looks for, so these move to a test file unchanged.', code: R`def test_clean_columns():
+    assert clean_columns(pd.DataFrame(columns=["Order ID"])).columns.tolist() == ["order_id"]
+
+def test_to_amount_negative():
+    assert to_amount(pd.Series(["(2.50)"])).tolist() == [-2.5]
+
+def test_to_amount_not_a_number():
+    assert to_amount(pd.Series(["N/A"])).isna().all()
+
+tests = [test_clean_columns, test_to_amount_negative, test_to_amount_not_a_number]
+for t in tests:
+    t()
+print(len(tests), "passed")` },
+      { title: 'A module you import', text: 'Save the functions in a .py file next to your notebooks and import them anywhere. Here the code writes the file itself; normally you’d create it in your editor. importlib.reload picks up changes without restarting.', code: R`from pathlib import Path
+import importlib
+
+Path("my_cleaning.py").write_text('''import pandas as pd
+
+def clean_columns(df):
+    out = df.copy()
+    out.columns = [str(c).strip().lower().replace(" ", "_") for c in out.columns]
+    return out
+''')
+import my_cleaning
+importlib.reload(my_cleaning)
+orders = my_cleaning.clean_columns(pd.read_csv("orders.csv"))
+print(orders.columns.tolist())` }
+    ],
+    quiz: [
+      { q: 'What does this print?', code: R`print(clean_columns(pd.DataFrame(columns=["Net Amount ($)"])).columns.tolist())`, answer: "['net_amount_($)']", wrong: ["['net_amount']", "['Net_Amount_($)']", "['net amount ($)']"], explain: 'The function only trims, lowers and swaps spaces; the brackets and $ stay. A test would show that before a report does.' },
+      { q: 'What does this print?', code: R`print(to_amount(pd.Series(["1e3"])).tolist())`, answer: '[1000.0]', wrong: ['[nan]', "['1e3']", '[1.0]'], explain: '1e3 is a number to Python (1 × 10³). Fine for amounts, a surprise for ids.' },
+      { q: 'What does this print?', code: R`print([t.__name__ for t in tests][0])`, answer: 'test_clean_columns', wrong: ['clean_columns', 'tests', 't'], explain: 'Every function knows its own name; test tools use it to report which test failed.' }
+    ],
+    exercise: { task: 'Write a function no_repeats(df, key) that returns True when the key column has no repeated values. Test it on orders (order_id) and on a small table with a repeat, then print "ok".', start: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+`, hint: 'df[key].is_unique gives True or False. assert no_repeats(orders, "order_id"), and assert not no_repeats(a table with 1, 1).', solution: R`import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+
+def no_repeats(df, key):
+    return df[key].is_unique
+
+assert no_repeats(orders, "order_id")
+assert not no_repeats(pd.DataFrame({"id": [1, 1]}), "id")
+print("ok")` },
+    own: { text: 'The same functions on your file: tidy column names, and your number column read safely.', code: '{READ}\n\ndef clean_columns(df):\n    out = df.copy()\n    out.columns = [str(c).strip().lower().replace(" ", "_") for c in out.columns]\n    return out\n\ndef to_amount(s):\n    clean = s.astype(str).str.replace(r"[$,]", "", regex=True).str.replace(r"^\\((.*)\\)$", r"-\\1", regex=True)\n    return pd.to_numeric(clean, errors="coerce")\n\nprint(clean_columns(df).columns.tolist())\namount = to_amount(df[{NUM}])\nprint(amount.notna().sum(), "of", len(df), "values read as numbers")' },
+    mistakes: ['Functions that read files, change globals and print: hard to test. Pass data in, return data out.', 'Only testing the easy case: the awkward values are the point.', 'Copying the function into each notebook: import it from one file.', 'Changing the module and wondering why nothing changed: reload it, or restart the kernel.'],
+    done: 'You can write small functions, prove what they do with tests, and share them as a module.'
+  });
+
+  L.push({
+    id: 'a8', level: 'advanced', title: 'Speed: columns, not rows; big files in chunks', minutes: 25, files: ['orders.csv'],
+    learn: ['Why a whole-column operation beats a loop over rows, and by how much', 'Choosing between values without a loop (where and select)', 'Reading a file too big for memory in chunks, and reading only the columns you need'],
+    why: 'Code that’s fine on 10 rows can take hours on 10 million. Most of the time the fix is the same: let pandas work on whole columns instead of looping over rows, and don’t load what you don’t need.',
+    steps: [
+      { title: 'A bigger table', text: 'concat repeats orders 20,000 times: 200,000 rows to make the difference visible.', code: R`import time
+import numpy as np
+import pandas as pd
+
+orders = pd.read_csv("orders.csv")
+big = pd.concat([orders] * 20000, ignore_index=True)
+print(big.shape)` },
+      { title: 'A loop over rows versus a column at once', text: 'Both add 20% tax. The loop asks Python to handle each row; the column version hands the whole column to fast compiled code. Your times will differ; the gap won’t.', code: R`start = time.perf_counter()
+taxed = []
+for _, row in big.iterrows():
+    taxed.append(row["amount"] * 1.2)
+loop_time = time.perf_counter() - start
+
+start = time.perf_counter()
+taxed_col = big["amount"] * 1.2
+col_time = time.perf_counter() - start
+print(f"loop {loop_time:.2f}s, column {col_time:.4f}s, about {loop_time / col_time:,.0f} times faster")`, varies: 'loop 4.80s, column 0.0011s, about 4,364 times faster' },
+      { title: 'Choosing without a loop', text: 'np.where picks between two values for every row; np.select between several, by the first condition that’s true. No if, no loop.', code: R`big["size"] = np.where(big["amount"] >= 300, "large", "small")
+big["band"] = np.select([big["amount"] >= 1000, big["amount"] >= 100], ["big", "medium"], default="small")
+print(big["size"].value_counts().to_dict())
+print(big.loc[:3, ["amount", "band"]].to_string(index=False))` },
+      { title: 'A file in chunks', text: 'chunksize reads a few rows at a time instead of the whole file, so memory stays small. Keep running totals as the chunks go by. (3 rows here; 100,000 or so for a real file.)', code: R`total, rows = 0.0, 0
+for i, chunk in enumerate(pd.read_csv("orders.csv", chunksize=3), start=1):
+    rows += len(chunk)
+    total += chunk["amount"].sum()
+    print("chunk", i, ":", len(chunk), "row(s)")
+print(rows, "rows, total", round(total, 2))` },
+      { title: 'Only the columns you need', text: 'usecols reads just those columns, and the right types make them smaller still: category stores each region once instead of on every row.', code: R`all_cols = pd.read_csv("orders.csv").memory_usage(deep=True).sum()
+some = pd.read_csv("orders.csv", usecols=["region", "amount"], dtype={"region": "category"})
+print(list(some.columns), str(some["region"].dtype))
+print(some.memory_usage(deep=True).sum() < all_cols)` }
+    ],
+    quiz: [
+      { q: 'How many chunks does this read?', code: R`print(sum(1 for _ in pd.read_csv("orders.csv", chunksize=4)))`, answer: '3', wrong: ['4', '2', '10'], explain: '10 rows in chunks of 4: 4, 4 and 2.' },
+      { q: 'What does this print?', code: R`print(np.where(pd.Series([50, 500]) >= 100, "big", "small").tolist())`, answer: "['small', 'big']", wrong: ["['big', 'small']", "['small', 'small']", '[False, True]'], explain: 'Each value gets the first choice where the condition is true, the second where it isn’t.' },
+      { q: 'What does this print?', code: R`print(np.select([pd.Series([5]) > 10, pd.Series([5]) > 1], ["a", "b"], default="c").tolist())`, answer: "['b']", wrong: ["['a']", "['c']", "['a', 'b']"], explain: '5 isn’t over 10, but is over 1: the first true condition wins.' }
+    ],
+    exercise: { task: 'Read orders.csv in chunks of 3 rows and print the total amount, rounded to 2 decimals.', start: R`import pandas as pd
+
+`, hint: 'Start total at 0, loop over pd.read_csv(..., chunksize=3), add each chunk["amount"].sum().', solution: R`import pandas as pd
+
+total = 0.0
+for chunk in pd.read_csv("orders.csv", chunksize=3):
+    total += chunk["amount"].sum()
+print(round(total, 2))` },
+    own: { text: 'How much memory your table takes, and which columns take the most.', code: '{READ}\nsizes = df.memory_usage(deep=True).sort_values(ascending=False)\nprint(round(sizes.sum() / 1e6, 2), "MB in memory")\nprint((sizes / 1e6).round(3).head(5))' },
+    mistakes: ['iterrows or apply(…, axis=1) for maths a column can do: thousands of times slower.', 'Loading a whole huge file to use three columns: usecols.', 'Text columns with few values (regions, statuses) left as text: category is far smaller.', 'Timing once, on tiny data: the difference shows on big tables.'],
+    done: 'You can spot the slow pattern, replace it with column operations, and handle files bigger than your memory.'
+  });
+
   /* the rest of the course, shown as coming next */
   L.soon = [
-    ['advanced', 'Window functions'], ['advanced', 'PySpark: how it differs from pandas'], ['advanced', 'Incremental loads with a watermark'], ['advanced', 'Upsert into Delta with MERGE'],
-    ['advanced', 'One job for a list of tables'], ['advanced', 'APIs: paging and retries'], ['advanced', 'Reusable code with tests'], ['advanced', 'Speed: columns, not rows; big files in chunks']
+    ['advanced', 'PySpark: how it differs from pandas'], ['advanced', 'Upsert into Delta with MERGE']
   ];
   L.LEVELS = [['basic', 'Basic', 'Python itself, then your first table'], ['intermediate', 'Intermediate', 'The everyday data engineering jobs'], ['advanced', 'Advanced', 'Pipelines, PySpark and code you can trust']];
   root.LP_LESSONS = L;

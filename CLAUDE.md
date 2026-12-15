@@ -76,5 +76,9 @@ node src/tests/pagetest.js                                                     #
 Basic: Bring in your own data, Look at a table, Values and types, Lists and dictionaries, Loops and conditions,
 Functions, Working with text, Choosing columns and filtering rows. Intermediate (all 9): Missing values, Converting types
 safely, Group and aggregate, Merge two tables, Check referential integrity, Validate data types, Every file in a folder
-(makes its own exports/ folder, empties it first), Errors and logging, Keep the latest row per key. Next: Advanced (window functions, PySpark, watermarks, Delta MERGE, config-driven loops, APIs, tests, speed), with PySpark
-lessons of their own and "See it in PySpark" where it fits.
+(makes its own exports/ folder, empties it first), Errors and logging, Keep the latest row per key. Advanced (6 of 8, all in pandas): Window functions, Incremental loads with a watermark
+(writes load_state.json), One job for a list of tables, APIs: paging and retries (a pretend API function, no network;
+the real requests call is named in the text), Reusable code with tests (writes my_cleaning.py; the runner puts the work
+folder on sys.path as a notebook does), Speed (the timing step is `varies`). Still to write: PySpark: how it differs from
+pandas, and Upsert into Delta with MERGE. Delta can't run here (Maven is blocked), so they wait for the owner's call on
+how they're checked.
