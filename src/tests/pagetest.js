@@ -18,7 +18,7 @@ let fails = 0; const ok = (l, c, x) => { console.log((c ? 'ok   ' : 'FAIL ') + l
   const [dx] = await Promise.all([page.waitForEvent('download'), page.click('[data-file="orders.xlsx"]')]);
   ok('practice workbook downloads as a real .xlsx', dx.suggestedFilename() === 'orders.xlsx' && fs.readFileSync(await dx.path()).slice(0, 2).toString() === 'PK');
   // your data, in lesson 1
-  await page.click('.lessons a[href="#/r1"]');
+  await page.click('.lessons a[href="#/r1"]'); await page.waitForSelector('#minePanel');
   ok('lesson 1 has the Your data panel and an own-data part waiting for it', await page.isVisible('#minePanel') && await page.isVisible('.ownstate'));
   await page.selectOption('[data-m=kind]', 'excel');
   await page.fill('[data-m=path]', 'C:\\Data\\Sales Report.xlsx'); await page.fill('[data-m=sheet]', 'Data'); await page.fill('[data-m=header]', '3');
@@ -64,6 +64,12 @@ let fails = 0; const ok = (l, c, x) => { console.log((c ? 'ok   ' : 'FAIL ') + l
   // keyboard: lessons are links
   await page.focus('.lessons a[href="#/b2"]'); await page.keyboard.press('Enter');
   ok('keyboard opens a lesson', /Lists and dictionaries/.test(await page.textContent('.lhead h2')));
+  // every Copy button copies its own code (a question's button once copied "undefined")
+  for (const l of L) {
+    await page.goto(URL0 + '#/' + l.id);
+    const bad = await page.evaluate(() => [...document.querySelectorAll('[data-copy]')].filter(b => { const t = window.LP_UI.copies[b.dataset.copy]; return typeof t !== 'string' || !t || t !== b.closest('.code').querySelector('pre').textContent; }).map(b => b.dataset.copy));
+    ok(l.id + ': every Copy button has its code', !bad.length, bad);
+  }
   // 390px and dark mode on every lesson
   await page.setViewportSize({ width: 390, height: 800 });
   for (const l of L) {

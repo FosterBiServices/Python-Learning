@@ -1986,11 +1986,26 @@ print(sorted(first["order_id"].tolist()))` },
   const KW = 'def|return|if|elif|else|for|while|in|not|and|or|import|from|as|raise|True|False|None|lambda|is|continue|break|with|try|except|pass';
   const RX = new RegExp('("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\')|(#[^\\n]*)|([rfbRFB]{0,2}"(?:\\\\.|[^"\\\\\\n])*"|[rfbRFB]{0,2}\'(?:\\\\.|[^\'\\\\\\n])*\')|\\b(' + KW + ')\\b|([^#"\'\\w]+|\\w+)', 'g');
   const hl = code => code.replace(RX, (m, doc, com, str, kw) => doc || str ? '<span class="tok-str">' + esc(m) + '</span>' : com ? '<span class="tok-com">' + esc(m) + '</span>' : kw ? '<span class="tok-kw">' + esc(m) + '</span>' : esc(m));
-  const codeBox = (code, label, id) => '<div class="code"><div class="cb"><span>' + esc(label || 'Python') + '</span><button type="button" class="btn" data-copy="' + esc(id) + '">Copy</button></div><pre>' + hl(code) + '</pre></div>';
+  const codeBox = (code, label, id) => (code ? (copies[id] = code) : 0, '') + '<div class="code"><div class="cb"><span>' + esc(label || 'Python') + '</span><button type="button" class="btn" data-copy="' + esc(id) + '">Copy</button></div><pre>' + hl(code) + '</pre></div>';
   const outBox = (o, err) => '<div class="out' + (err ? ' err' : '') + '"><div class="ol">' + (err ? 'You’ll see an error ending with' : o.varies ? 'You’ll see your own folder, something like' : 'You should see') + '</div><pre>' + esc(o.out || '(nothing printed)') + '</pre></div>'
     + (o.out3 ? '<details class="v3"><summary>pandas ' + esc(O.pandas3.split('.')[0]) + ' shows this a little differently</summary><pre>' + esc(o.out3) + '</pre></details>' : '');
   const copies = {};
 
+  /* Copy: the clipboard API where the browser allows it, else the older copy command, else select the code so Ctrl+C works.
+     Work PCs and pages opened from a file often refuse the first; the code is never left as "undefined". */
+  function copyCode(btn) {
+    const box = btn.closest('.code'), pre = box && box.querySelector('pre'), text = copies[btn.dataset.copy] != null ? copies[btn.dataset.copy] : (pre ? pre.textContent : '');
+    const said = t => { btn.textContent = t; clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = 'Copy'; }, 2200); };
+    const old = () => {
+      const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px'; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove(); btn.focus();
+      if (ok) return said('Copied');
+      if (pre) { const r = document.createRange(); r.selectNodeContents(pre); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+      said('Selected: press Ctrl+C');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) navigator.clipboard.writeText(text).then(() => said('Copied'), old); else old();
+  }
   function download(name, text, type) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' })); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -2093,8 +2108,7 @@ print(sorted(first["order_id"].tolist()))` },
   }
   document.addEventListener('click', e => {
     const c = e.target.closest('[data-copy]'), f = e.target.closest('[data-file]'), nb = e.target.closest('[data-nb]'), ch = e.target.closest('[data-check]');
-    if (c) { const text = copies[c.dataset.copy]; const ok = () => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy'; }, 1400); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => { c.textContent = 'Select and copy'; }); else c.textContent = 'Select and copy'; }
+    if (c) copyCode(c);
     if (f) { const n = f.dataset.file; if (D.files[n]) download(n, D.files[n], 'text/csv'); else { const b = atob(O.files[n]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); download(n, u, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); } }
     if (nb) { const l = byId(nb.dataset.nb); download(String(number(l)).padStart(2, '0') + '_' + l.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '.ipynb', notebook(l), 'application/json'); }
     if (ch) checkQuiz(byId(location.hash.replace(/^#\/?/, '')), Number(ch.dataset.check));
@@ -2120,7 +2134,7 @@ print(sorted(first["order_id"].tolist()))` },
   $('pdv').textContent = O.pandas;
   window.addEventListener('hashchange', route);
   route();
-  window.LP_UI = { notebook };
+  window.LP_UI = { notebook, copies };
 })();
 
 </script>
