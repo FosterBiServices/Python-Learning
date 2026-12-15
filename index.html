@@ -395,6 +395,16 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .msg.info a{color:inherit}
 .mono{font-family:var(--mono);font-size:.92em}
 .mine label.wide input{width:100%;max-width:640px}
+.openrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.openrow .hint{color:var(--muted);font-size:13px;max-width:60ch}
+.ownfacts{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-left:3px solid var(--info);border-radius:9px;padding:10px 14px;background:var(--surface)}
+.ownfacts h3{margin:0;font-size:15px}
+.ownfacts p{margin:0}
+.ownfacts .hint{color:var(--muted);font-size:12.5px}
+.tscroll{overflow-x:auto;max-width:100%}
+table.facts{border-collapse:collapse;font-size:13px;font-family:var(--mono)}
+table.facts th,table.facts td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;white-space:nowrap}
+table.facts th{color:var(--muted);font-weight:500}
 </style>
 </head>
 <body>
@@ -1926,6 +1936,372 @@ print(sorted(first["order_id"].tolist()))` },
 
 </script>
 <script>
+/* Copied from the Foster BI file reader (Dec 2026): reads .xlsx sheets in the browser, nothing else needed. */
+/* Excel workbooks (.xlsx, .xlsm), read and written in the browser: no packages, nothing downloaded. No DOM, so Node can
+   test it. An .xlsx is a zip of XML files; the zip is unpacked with the browser's own (De)CompressionStream. */
+(function (root) {
+  'use strict';
+  const X = {};
+  const BATCH = 4096, CHUNK = 1 << 20;
+  X.MAX_ROWS = 1048576; X.MAX_COLS = 16384; X.MAX_TEXT = 32767;
+
+  /* ---- zip ---- */
+  const u16 = (b, i) => b[i] | (b[i + 1] << 8), u32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
+  const u64 = (b, i) => u32(b, i) + u32(b, i + 4) * 4294967296;
+  async function zipDir(src) {
+    const n = Math.min(src.size, 65557), tail = await src.read(src.size - n, src.size);
+    let e = -1; for (let i = tail.length - 22; i >= 0; i--) if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 5 && tail[i + 3] === 6) { e = i; break; }
+    if (e < 0) throw new Error('This isn’t an Excel workbook the page can read (it isn’t a zip file). An .xls from Excel 97-2003 needs saving as .xlsx first.');
+    let count = u16(tail, e + 10), size = u32(tail, e + 12), off = u32(tail, e + 16);
+    if ((off === 0xFFFFFFFF || count === 0xFFFF || size === 0xFFFFFFFF) && e >= 20 && u32(tail, e - 20) === 0x07064b50) {   // zip64
+      const at = u64(tail, e - 12), z = await src.read(at, at + 56);
+      count = u64(z, 32); size = u64(z, 40); off = u64(z, 48);
+    }
+    const cd = await src.read(off, off + size), dec = new TextDecoder(), out = new Map();
+    for (let p = 0, k = 0; k < count && p + 46 <= cd.length && u32(cd, p) === 0x02014b50; k++) {
+      const nl = u16(cd, p + 28), xl = u16(cd, p + 30), cl = u16(cd, p + 32);
+      const ent = { name: dec.decode(cd.subarray(p + 46, p + 46 + nl)), method: u16(cd, p + 10), csize: u32(cd, p + 20), usize: u32(cd, p + 24), lho: u32(cd, p + 42) };
+      for (let q = p + 46 + nl, qe = q + xl; q + 4 <= qe;) {   // zip64 sizes and offset
+        const id = u16(cd, q), len = u16(cd, q + 2); let r = q + 4;
+        if (id === 1) { if (ent.usize === 0xFFFFFFFF) { ent.usize = u64(cd, r); r += 8; } if (ent.csize === 0xFFFFFFFF) { ent.csize = u64(cd, r); r += 8; } if (ent.lho === 0xFFFFFFFF) ent.lho = u64(cd, r); }
+        q += 4 + len;
+      }
+      out.set(ent.name.replace(/\\/g, '/').toLowerCase(), ent);
+      p += 46 + nl + xl + cl;
+    }
+    return out;
+  }
+  async function entryStream(src, ent, onBytes) {
+    const h = await src.read(ent.lho, ent.lho + 30);
+    if (u32(h, 0) !== 0x04034b50) throw new Error('The workbook is damaged (' + ent.name + ').');
+    const start = ent.lho + 30 + u16(h, 26) + u16(h, 28), end = start + ent.csize; let pos = start;
+    const raw = new ReadableStream({ async pull(c) { if (pos >= end) { c.close(); return; } const n = Math.min(end, pos + CHUNK); c.enqueue(await src.read(pos, n)); pos = n; if (onBytes) onBytes((pos - start) / Math.max(1, ent.csize)); } });
+    if (ent.method === 0) return raw;
+    if (ent.method === 8) return raw.pipeThrough(new DecompressionStream('deflate-raw'));
+    throw new Error('The workbook uses a compression the page can’t read (' + ent.method + ').');
+  }
+  async function entryText(src, ent) {
+    const r = (await entryStream(src, ent)).pipeThrough(new TextDecoderStream()).getReader(); let s = '';
+    for (;;) { const { done, value } = await r.read(); if (done) return s; s += value; }
+  }
+
+  /* ---- XML bits ---- */
+  const ENT = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+  const decode = s => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e] != null ? ENT[e] : m))
+    .replace(/_x([0-9A-Fa-f]{4})_/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
+  const attrs = s => { const o = {}; s.replace(/([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, (m, k, a, b) => { o[k] = decode(a != null ? a : b); return ''; }); return o; };
+  /* the text of a shared or inline string: every <t>, leaving out phonetic runs */
+  const richText = x => { let s = ''; x.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').replace(/<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g, (m, t) => { if (t) s += decode(t); return ''; }); return s; };
+  const colNum = letters => { let n = 0; for (let i = 0; i < letters.length; i++) n = n * 26 + letters.charCodeAt(i) - 64; return n - 1; };
+  X.colName = i => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+
+  /* ---- dates: which cell styles show a date, a time or both ---- */
+  const BUILTIN = { 14: 'd', 15: 'd', 16: 'd', 17: 'd', 18: 't', 19: 't', 20: 't', 21: 't', 22: 'dt', 45: 't', 46: 't', 47: 't' };
+  for (let i = 27; i <= 36; i++) BUILTIN[i] = 'd'; for (let i = 50; i <= 58; i++) BUILTIN[i] = 'd';
+  X.fmtKind = function (code) {
+    if (!code) return '';
+    const s = code.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(/_.|\*./g, '').replace(/\[(?!h\]|hh\]|m\]|mm\]|s\]|ss\])[^\]]*\]/gi, '').toLowerCase().split(';')[0];
+    if (/general|^[@0#?.,%e+\- ]*$/.test(s)) return '';
+    const d = /[dy]/.test(s), t = /[hs]/.test(s);
+    return d && t ? 'dt' : d ? 'd' : t ? 't' : /m/.test(s) ? 'd' : '';
+  };
+  const pad = n => String(n).padStart(2, '0');
+  X.serialToText = function (x, kind, d1904) {
+    if (!isFinite(x)) return String(x);
+    if (kind === 't' && x < 1) { const s = Math.round(x * 86400); return pad(Math.floor(s / 3600) % 24) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); }
+    let ms = Math.round(((d1904 ? x + 1462 : x) - 25569) * 86400) * 1000;
+    if (!d1904 && x < 60) ms += 86400000;   // Excel counts a 29 February 1900 that never was
+    const iso = new Date(ms).toISOString();
+    return kind === 'd' && Math.abs(x - Math.round(x)) < 1e-9 ? iso.slice(0, 10) : iso.slice(0, 10) + ' ' + iso.slice(11, 19);
+  };
+  /* a number as Excel shows it with General: at most 15 significant digits */
+  X.numText = function (v) { const x = Number(v); if (!isFinite(x)) return v; if (Number.isInteger(x) && Math.abs(x) < 1e15) return String(x); return String(parseFloat(x.toPrecision(15))); };
+
+  /* ---- open a workbook: its sheets, shared strings and date styles ---- */
+  X.open = async function (src) {
+    const dir = await zipDir(src), get = p => dir.get(p.toLowerCase());
+    const text = async p => { const e = get(p); return e ? entryText(src, e) : null; };
+    const resolve = (base, t) => { if (t[0] === '/') return t.slice(1); const parts = (base + t).split('/'), out = []; parts.forEach(x => { if (x === '..') out.pop(); else if (x !== '.') out.push(x); }); return out.join('/'); };
+    const relsOf = async (path) => { const i = path.lastIndexOf('/'), base = path.slice(0, i + 1), x = await text(base + '_rels/' + path.slice(i + 1) + '.rels'); const m = {}; if (x) x.replace(/<Relationship\b([^>]*)\/?>/g, (z, a) => { const r = attrs(a); m[r.Id] = { target: resolve(base, r.Target || ''), type: (r.Type || '').split('/').pop() }; return ''; }); return m; };
+    const top = await relsOf('');
+    let wbPath = 'xl/workbook.xml'; Object.values(top).forEach(r => { if (r.type === 'officeDocument') wbPath = r.target; });
+    const wb = await text(wbPath);
+    if (!wb) throw new Error(get('word/document.xml') ? 'That is a Word document, not a workbook.' : get('ppt/presentation.xml') ? 'That is a PowerPoint file, not a workbook.' : 'This zip file isn’t an Excel workbook (it has no workbook.xml).');
+    const rels = await relsOf(wbPath);
+    const pr = /<workbookPr\b([^>]*)/.exec(wb), d1904 = !!(pr && /date1904\s*=\s*["'](1|true)["']/i.test(pr[1]));
+    const sheets = []; wb.replace(/<sheet\b([^>]*?)\/?>/g, (m, a) => { const s = attrs(a), r = rels[s['r:id']] || {}; sheets.push({ name: s.name || 'Sheet', state: s.state || 'visible', path: r.target || '', type: r.type || '' }); return ''; });
+    const relOf = t => Object.values(rels).find(r => r.type === t);
+    const book = { src, dir, d1904, sheets, sst: null, styles: [], hasStyles: false };
+    const sx = relOf('styles') && await text(relOf('styles').target);
+    if (sx) {
+      const fm = {}; sx.replace(/<numFmt\b([^>]*?)\/?>/g, (m, a) => { const f = attrs(a); fm[f.numFmtId] = f.formatCode; return ''; });
+      const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(sx);
+      if (xfs) xfs[1].replace(/<xf\b([^>]*?)(?:\/>|>)/g, (m, a) => { const id = +(attrs(a).numFmtId || 0); book.styles.push(fm[id] != null ? X.fmtKind(fm[id]) : BUILTIN[id] || ''); return ''; });
+    }
+    const ss = relOf('sharedStrings');
+    book.sstPath = ss ? ss.target : get('xl/sharedStrings.xml') ? 'xl/sharedStrings.xml' : null;
+    book.text = text; book.get = get;
+    return book;
+  };
+  async function sharedStrings(book) {
+    if (book.sst) return book.sst;
+    book.sst = [];
+    const x = book.sstPath && await book.text(book.sstPath);
+    if (x) x.replace(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g, (m, inner) => { book.sst.push(inner ? richText(inner) : ''); return ''; });
+    return book.sst;
+  }
+
+  /* ---- read one sheet: o = { header (bool), headerRow (row number, 0 = the first row with a value), limit, progress(f),
+     onHeader(names, kinds), onBatch(batch) ('stop' to stop) }. Batches carry rowNos: the rows' numbers in Excel. ---- */
+  X.read = async function (book, index, o) {
+    const sh = book.sheets[index]; if (!sh) throw new Error('The workbook has no sheet ' + (index + 1) + '.');
+    if (sh.type && sh.type !== 'worksheet') throw new Error('“' + sh.name + '” is a ' + (sh.type === 'chartsheet' ? 'chart' : sh.type) + ' sheet, with no cells to read.');
+    const ent = book.get(sh.path); if (!ent) throw new Error('The workbook is missing the sheet “' + sh.name + '”.');
+    const sst = await sharedStrings(book), styles = book.styles, d1904 = book.d1904;
+    const info = { sheet: sh.name, dimension: '', rows: 0, blankRows: 0, aboveHeader: 0, headerRow: 0, extraCells: 0, extraEx: [], formulas: 0, noValue: 0, noValueEx: [], merged: 0, dateCells: 0, stopped: false, cutText: 0 };
+    let names = null, width = 0, off = 0, batch = null, sent = 0, stop = false, told = false, pending = [], dimW = 0, lastRow = 0;
+    const newBatch = () => { batch = { n: 0, cols: Array.from({ length: width }, () => []), rowNos: [] }; };
+    const flush = async () => { if (batch && batch.n) { const b = batch; newBatch(); if ((await o.onBatch(b)) === 'stop') { stop = true; told = true; } } };
+    const parseRow = (attr, body) => {
+      const rm = /\br="(\d+)"/.exec(attr), r = rm ? +rm[1] : lastRow + 1; lastRow = r;
+      const cells = []; let prev = -1;
+      if (body) body.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (m, a, inner) => {
+        const ref = /\br="([A-Z]+)\d*"/.exec(a), col = ref ? colNum(ref[1]) : prev + 1; prev = col;
+        const t = (/\bt="(\w+)"/.exec(a) || [])[1], s = +((/\bs="(\d+)"/.exec(a) || [])[1] || 0);
+        let v = null; const vm = inner && /<v>([\s\S]*?)<\/v>/.exec(inner), f = inner && /<f\b/.test(inner);
+        if (f) info.formulas++;
+        if (t === 's') v = vm ? (sst[+vm[1]] != null ? sst[+vm[1]] : '') : null;
+        else if (t === 'inlineStr') { const im = inner && /<is>([\s\S]*?)<\/is>/.exec(inner); v = im ? richText(im[1]) : ''; }
+        else if (t === 'str' || t === 'e') v = vm ? decode(vm[1]) : null;
+        else if (t === 'b') v = vm ? (vm[1].trim() === '1' ? 'TRUE' : 'FALSE') : null;
+        else if (t === 'd') v = vm ? vm[1].replace('T', ' ').replace(/(\.\d+)?Z?$/, '') : null;
+        else if (vm && vm[1].trim() !== '') { const k = styles[s] || ''; if (k) { v = X.serialToText(Number(vm[1]), k, d1904); info.dateCells++; } else v = X.numText(vm[1]); }
+        if (v === null && f) { info.noValue++; if (info.noValueEx.length < 5) info.noValueEx.push({ row: r, v: X.colName(col) + r }); }
+        if (v !== null) cells.push([col, v]);
+        return '';
+      });
+      return { r, cells };
+    };
+    const startHeader = (rows) => {   // names and width, from the header row (a table may start in a later column) or (no header) the widest of the first rows
+      if (o.header) { const h = rows[0]; let w = 0; off = Infinity; h.cells.forEach(([c, v]) => { if (String(v).trim() !== '') { if (c + 1 > w) w = c + 1; if (c < off) off = c; } }); if (!w) off = 0; width = Math.min(w - off, X.MAX_COLS); names = Array.from({ length: width }, () => ''); h.cells.forEach(([c, v]) => { if (c >= off && c - off < width) names[c - off] = String(v); }); info.headerRow = h.r; }
+      else { let w = dimW; rows.forEach(x => x.cells.forEach(([c]) => { if (c + 1 > w) w = c + 1; })); width = Math.min(w, X.MAX_COLS); names = Array.from({ length: width }, (_, i) => X.colName(i)); }
+      o.onHeader(names, names.map(() => 'text')); newBatch();
+    };
+    const addRow = async x => {
+      let any = false; const vals = new Array(width).fill(null);
+      x.cells.forEach(([c, v]) => { if (c >= off && c - off < width) { vals[c - off] = v; if (v !== '') any = true; } else if (v !== '') { info.extraCells++; if (info.extraEx.length < 5) info.extraEx.push({ row: x.r, v: X.colName(c) + x.r + ': ' + String(v).slice(0, 40) }); } });
+      if (!any) { info.blankRows++; return; }
+      for (let c = 0; c < width; c++) batch.cols[c].push(vals[c]);
+      batch.rowNos.push(x.r); batch.n++; info.rows++; sent++;
+      if (batch.n >= BATCH) await flush();
+      if (o.limit != null && sent >= o.limit) { stop = true; info.stopped = true; }
+    };
+    const onRow = async x => {
+      if (names) return addRow(x);
+      const has = x.cells.some(([, v]) => String(v).trim() !== '');
+      if (o.header) {
+        if ((o.headerRow && x.r < o.headerRow) || (!o.headerRow && !has)) { if (has) info.aboveHeader++; return; }
+        startHeader([x]); return;
+      }
+      pending.push(x); if (pending.length >= 200) { startHeader(pending); const p = pending; pending = []; for (const y of p) { if (stop) break; await addRow(y); } }
+    };
+    const reader = (await entryStream(book.src, ent, f => o.progress && o.progress(f))).pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '', inData = false, tail = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (value) buf += value;
+      if (!inData) {
+        const dm = /<dimension\b[^>]*\bref="([A-Z]+\d+)(?::([A-Z]+)\d+)?"/.exec(buf);
+        if (dm) { info.dimension = dm[0].replace(/^.*ref="/, '').replace(/"$/, ''); const last = dm[2] || /[A-Z]+/.exec(dm[1])[0]; dimW = colNum(last) + 1; }
+        const sd = buf.indexOf('<sheetData'); if (sd >= 0) { const gt = buf.indexOf('>', sd); if (gt >= 0) { inData = true; if (buf[gt - 1] === '/') { tail = buf.slice(gt + 1); buf = ''; inData = 'done'; } else buf = buf.slice(gt + 1); } }
+      }
+      if (inData === true) {
+        let p = 0;
+        for (;;) {
+          const i = buf.indexOf('<row', p);
+          const endData = buf.indexOf('</sheetData>', p);
+          if (endData >= 0 && (i < 0 || endData < i)) { tail = buf.slice(endData); buf = ''; inData = 'done'; break; }
+          if (i < 0) { const lt = buf.lastIndexOf('<'); p = lt >= p ? lt : buf.length; break; }   // keep a tag cut in two by the chunk
+          const gt = buf.indexOf('>', i); if (gt < 0) { p = i; break; }
+          let body = null, next;
+          if (buf[gt - 1] === '/') next = gt + 1;
+          else { const e = buf.indexOf('</row>', gt); if (e < 0) { p = i; break; } body = buf.slice(gt + 1, e); next = e + 6; }
+          await onRow(parseRow(buf.slice(i + 4, gt), body)); p = next;
+          if (stop) break;
+        }
+        if (inData === true) buf = buf.slice(p);
+      } else if (inData === 'done' && value && tail.length < 8 * CHUNK) tail += value;
+      if (stop || done) { if (!done) { info.stopped = true; try { await reader.cancel(); } catch (e) { } } break; }
+    }
+    if (!names) { if (pending.length || !o.header) startHeader(pending.length ? pending : [{ r: 0, cells: [] }]); else { names = []; o.onHeader([], []); newBatch(); } for (const y of pending) { if (stop) break; await addRow(y); } }
+    if (!told) await flush();
+    info.merged = (tail.match(/<mergeCell\b/g) || []).length;
+    info.names = names;
+    return info;
+  };
+
+  /* ---- write: one sheet, a bold header row that stays in view, numbers as numbers ---- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (crc, b) => { let c = crc ^ 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const xesc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const PLAIN_NUM = /^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,15})?$/;
+  X.writer = function (names, sheetName) {
+    const enc = new TextEncoder(), parts = []; let str = '', crc = 0, size = 0, rows = 0, dropped = 0, cut = 0;
+    const width = Math.min(names.length, X.MAX_COLS);
+    const push = s => { str += s; if (str.length > CHUNK) spill(); };
+    const spill = () => { if (!str) return; const b = enc.encode(str); crc = crc32(crc, b); size += b.length; parts.push(b); str = ''; };
+    const cell = (v, ref, head) => {
+      if (v === null || v === undefined || v === '') return '';
+      if (typeof v === 'boolean') return '<c r="' + ref + '" t="b"><v>' + (v ? 1 : 0) + '</v></c>';
+      if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"><v>' + v + '</v></c>';
+      if (typeof v === 'bigint' || (!head && typeof v === 'string' && PLAIN_NUM.test(v) && !/^-?0\d/.test(v) && v !== '-0' && v.replace(/\D/g, '').replace(/^0+/, '').length <= 15)) return '<c r="' + ref + '"><v>' + String(v) + '</v></c>';
+      let s = String(v); if (s.length > X.MAX_TEXT) { s = s.slice(0, X.MAX_TEXT); cut++; }
+      return '<c r="' + ref + '"' + (head ? ' s="1"' : '') + ' t="inlineStr"><is><t xml:space="preserve">' + xesc(s) + '</t></is></c>';
+    };
+    const cols = Array.from({ length: width }, (_, i) => X.colName(i));
+    const row = (vals, head) => { rows++; let s = '<row r="' + rows + '">'; for (let i = 0; i < width; i++) s += cell(vals[i], cols[i] + rows, head); push(s + '</row>'); };
+    push('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>');
+    row(names, true);
+    return {
+      add(vals) { if (rows >= X.MAX_ROWS) { dropped++; return false; } row(vals, false); return true; },
+      get rows() { return rows - 1; }, get dropped() { return dropped; }, get cut() { return cut; }, wide: names.length > X.MAX_COLS,
+      async finish() {
+        push('</sheetData></worksheet>'); spill();
+        const name = xesc(String(sheetName || 'Sheet1').replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet1');
+        const files = [
+          ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+          ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+          ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + name + '" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+          ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+          ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>']
+        ].map(([n, t]) => { const b = enc.encode(t); return { name: n, parts: [b], crc: crc32(0, b), size: b.length }; });
+        files.push({ name: 'xl/worksheets/sheet1.xml', parts, crc, size });
+        return X.zip(files);
+      }
+    };
+  };
+  /* files: [{name, parts: [Uint8Array], crc, size}] -> Blob; the big ones deflated where the browser can */
+  X.zip = async function (files) {
+    const enc = new TextEncoder(), out = [], central = []; let off = 0;
+    const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const hdr = (n) => new DataView(new ArrayBuffer(n));
+    for (const f of files) {
+      let data = new Blob(f.parts), method = 0;
+      if (f.size > 1024 && typeof CompressionStream === 'function') { data = await new Response(data.stream().pipeThrough(new CompressionStream('deflate-raw'))).blob(); method = 8; }
+      if (data.size > 0xFFFFFFF0 || off > 0xFFFFFFF0) throw new Error('Too large for one .xlsx file. Download a CSV instead.');
+      const name = enc.encode(f.name), L = hdr(30);
+      L.setUint32(0, 0x04034b50, true); L.setUint16(4, 20, true); L.setUint16(6, 0x0800, true); L.setUint16(8, method, true); L.setUint16(10, time, true); L.setUint16(12, date, true);
+      L.setUint32(14, f.crc, true); L.setUint32(18, data.size, true); L.setUint32(22, f.size, true); L.setUint16(26, name.length, true); L.setUint16(28, 0, true);
+      out.push(L.buffer, name, data);
+      const C = hdr(46);
+      C.setUint32(0, 0x02014b50, true); C.setUint16(4, 20, true); C.setUint16(6, 20, true); C.setUint16(8, 0x0800, true); C.setUint16(10, method, true); C.setUint16(12, time, true); C.setUint16(14, date, true);
+      C.setUint32(16, f.crc, true); C.setUint32(20, data.size, true); C.setUint32(24, f.size, true); C.setUint16(28, name.length, true); C.setUint32(42, off, true);
+      central.push(C.buffer, name);
+      off += 30 + name.length + data.size;
+    }
+    const cdSize = central.reduce((a, x) => a + x.byteLength, 0), E = hdr(22);
+    E.setUint32(0, 0x06054b50, true); E.setUint16(8, files.length, true); E.setUint16(10, files.length, true); E.setUint32(12, cdSize, true); E.setUint32(16, off, true);
+    return new Blob(out.concat(central, [E.buffer]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  };
+
+  root.DFR_XLSX = X;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Your file, read in the browser: no Python, nothing uploaded, nothing kept after the tab closes. Reads CSV / text files
+   and Excel sheets (lp_xlsx.js), finds the header row, and works out what pandas would make of each column, so each
+   lesson can show what to expect from the learner's own file. No DOM, so Node can test it. */
+(function (root) {
+  'use strict';
+  const W = {};
+  /* the words read_csv turns into missing by default (pandas' own list) */
+  W.NA = new Set(['', '#N/A', '#N/A N/A', '#NA', '-1.#IND', '-1.#QNAN', '-NaN', '-nan', '1.#IND', '1.#QNAN', '<NA>', 'N/A', 'NA', 'NULL', 'NaN', 'None', 'n/a', 'nan', 'null']);
+  W.decode = function (bytes) {
+    try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^﻿/, ''), encoding: '' }; }
+    catch (e) { return { text: new TextDecoder('windows-1252').decode(bytes), encoding: 'cp1252' }; }
+  };
+  W.guessSep = function (text) {
+    const first = text.split(/\r?\n/).slice(0, 5).join('\n'), count = s => first.split(s).length;
+    return [',', ';', '\t', '|'].sort((a, b) => count(b) - count(a))[0];
+  };
+  /* CSV rows: quotes, "" inside quotes, line breaks inside quotes */
+  W.parseCsv = function (text, sep, limit) {
+    const rows = []; let row = [], cur = '', q = false, i = 0;
+    const n = text.length;
+    for (; i < n; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; continue; }
+      if (ch === '"' && cur === '') q = true;
+      else if (ch === sep) { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; if (limit && rows.length >= limit) return rows; }
+      else cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows;
+  };
+  /* the header: the first row with as many filled cells as any of the first 20 rows (rows above it are titles) */
+  W.headerRow = function (rows) {
+    const filled = rows.slice(0, 20).map(r => r.filter(v => v != null && String(v).trim() !== '').length), most = Math.max(0, ...filled);
+    return Math.max(0, filled.findIndex(f => f === most && f > 0));
+  };
+  /* a table from rows of text: names from the header row, then one array per column */
+  W.table = function (rows, header) {
+    const names = (rows[header] || []).map((v, i) => String(v == null ? '' : v).trim() || 'Unnamed: ' + i);
+    const seen = {}; const uniq = names.map(n => { seen[n] = (seen[n] || 0) + 1; return seen[n] > 1 ? n + '.' + (seen[n] - 1) : n; });
+    const body = rows.slice(header + 1).filter(r => r.some(v => v != null && String(v).trim() !== ''));
+    return { names: uniq, cols: uniq.map((n, j) => body.map(r => (r[j] == null ? '' : String(r[j])))), rows: body.length };
+  };
+  const isNum = v => /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$/.test(v);
+  const isInt = v => /^\s*[-+]?\d+\s*$/.test(v);
+  const isDate = v => /^\s*(\d{4}-\d{1,2}-\d{1,2}([ T]\d{1,2}:\d{2}(:\d{2})?)?|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|[A-Za-z]{3,9} \d{1,2},? \d{4})\s*$/.test(v);
+  W.missing = (v, excel) => (excel ? String(v).trim() === '' || W.NA.has(v) : W.NA.has(v));
+  /* what pandas makes of a column read with the defaults */
+  W.dtype = function (col, excel) {
+    const vals = col.filter(v => !W.missing(v, excel));
+    if (!vals.length) return 'float64';
+    if (vals.every(v => v === 'True' || v === 'False' || v === 'TRUE' || v === 'FALSE')) return vals.length === col.length ? 'bool' : 'object';
+    if (vals.every(isNum)) return vals.every(isInt) && vals.length === col.length ? 'int64' : 'float64';
+    if (excel && vals.every(v => /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$/.test(v))) return 'datetime64[ns]';
+    return 'object';
+  };
+  W.profile = function (t, excel) {
+    return t.names.map((name, j) => {
+      const col = t.cols[j], present = col.filter(v => !W.missing(v, excel)), distinct = new Set(present.map(v => v));
+      const numish = present.filter(v => isNum(String(v).replace(/[$,%\s]/g, '').replace(/^\((.*)\)$/, '-$1'))).length;
+      return { name, dtype: W.dtype(col, excel), missing: col.length - present.length, distinct: distinct.size, numShare: present.length ? numish / present.length : 0,
+        dateShare: present.length ? present.filter(isDate).length / present.length : 0, unique: distinct.size === col.length && present.length === col.length,
+        spaces: present.filter(v => v !== v.trim()).length, naWords: col.filter(v => v !== '' && W.NA.has(v)).length };
+    });
+  };
+  /* which column plays each part in the lessons: from the data first, then the name */
+  W.roles = function (prof) {
+    const used = new Set(), pick = (test, name) => { const c = prof.filter(p => !used.has(p.name) && test(p)).sort((a, b) => (name.test(b.name) - name.test(a.name)))[0]; if (c) used.add(c.name); return c ? c.name : ''; };
+    const id = pick(p => p.unique, /id|no|number|code|key/i);
+    const date = pick(p => p.dateShare >= 0.8, /date|time|day/i);
+    const num = pick(p => p.numShare >= 0.8 && p.distinct > 2 && !/id$|_id|code|key/i.test(p.name), /amount|price|qty|quantity|total|value|cost|sales|revenue/i);
+    const cat = pick(p => p.distinct >= 2 && p.distinct <= Math.max(50, 0) && p.numShare < 0.5, /status|region|type|category|tier|segment|group|state|country|department/i);
+    return { id, cat, num, date };
+  };
+  const toNum = v => { const s = String(v).replace(/[$,%\s]/g, '').replace(/^\((.*)\)$/, '-$1'); return isNum(s) ? Number(s) : NaN; };
+  W.counts = function (col, excel, top) {
+    const m = new Map(); col.forEach(v => { if (!W.missing(v, excel)) m.set(v, (m.get(v) || 0) + 1); });
+    return Array.from(m.entries()).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, top || 10);
+  };
+  W.groupSum = function (t, cat, num, excel, top) {
+    const ci = t.names.indexOf(cat), ni = t.names.indexOf(num), g = new Map();
+    if (ci < 0 || ni < 0) return [];
+    t.cols[ci].forEach((k, r) => { const key = W.missing(k, excel) ? '(empty)' : k, x = toNum(t.cols[ni][r]), e = g.get(key) || { key, rows: 0, total: 0 }; e.rows++; if (!isNaN(x)) e.total += x; g.set(key, e); });
+    return Array.from(g.values()).sort((a, b) => b.total - a.total).slice(0, top || 10);
+  };
+  W.notNumbers = (col, excel) => col.filter(v => !W.missing(v, excel) && isNaN(toNum(v)));
+  W.notDates = (col, excel) => col.filter(v => !W.missing(v, excel) && !isDate(v) && !/^\d{5}$/.test(String(v).trim()));
+  root.LP_OWN = W;
+  if (typeof module !== 'undefined') module.exports = W;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
 /* Learn Python for Data: the page. Lessons come from lp_lessons.js, their outputs from lp_outputs.js (made by running
    the code), the practice files from lp_data.js. Progress is a list of finished lesson ids in localStorage. */
 (function () {
@@ -1965,9 +2341,12 @@ print(sorted(first["order_id"].tolist()))` },
   function minePanel() {
     const cols = headCols(), opt = (v, list) => list.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
     return '<section class="card mine" id="minePanel" aria-labelledby="h-mine"><h2 id="h-mine">Your data</h2><p>Tell the page about one of your own files. It writes the code that reads it, and every lesson gets a “Try it on your data” part that uses it. Only the path and column names are kept, in this browser; your data never leaves your computer.</p>'
+      + '<div class="openrow"><button type="button" class="btn primary" id="pickFile">Open a file from your computer</button><input type="file" id="fileIn" accept=".csv,.txt,.tsv,.xlsx,.xlsm,.parquet" hidden>'
+      + '<span class="hint">CSV, text or Excel. It’s read in this browser only: nothing is uploaded, and it’s forgotten when you close the tab.</span></div>'
+      + '<div id="fileMsg">' + (file ? '<p class="msg ok">Read <b>' + esc(file.name) + '</b>' + (file.excel ? ', sheet ' + esc(mine.sheet) : '') + ': ' + fmt(file.table.rows) + ' rows, ' + file.table.names.length + ' columns. The settings below were filled in from it.</p>' : (mine.path.trim() ? '<p class="hint">Open your file again to see what’s in it (the page doesn’t keep it).</p>' : '')) + '</div>'
       + '<div class="mgrid"><label>File type<select data-m="kind">' + opt(mine.kind, [['csv', 'CSV or text file'], ['excel', 'Excel workbook (.xlsx)'], ['parquet', 'Parquet']]) + '</select></label>'
-      + '<label class="wide">Where the file is <span class="hint">the full path, or just the name if it’s next to your notebook</span><input type="text" data-m="path" value="' + esc(mine.path) + '" placeholder="C:\\Data\\sales.csv" spellcheck="false" autocomplete="off"></label>'
-      + (mine.kind === 'excel' ? '<label>Sheet <span class="hint">empty = the first</span><input type="text" data-m="sheet" value="' + esc(mine.sheet) + '" placeholder="Sheet1" spellcheck="false"></label>' : '')
+      + '<label class="wide">Where the file is <span class="hint">the full path, or just the name if it’s next to your notebook. The browser only tells the page the name, so add the folder if the file isn’t next to your notebook.</span><input type="text" data-m="path" value="' + esc(mine.path) + '" placeholder="C:\\Data\\sales.csv" spellcheck="false" autocomplete="off"></label>'
+      + (mine.kind === 'excel' ? (file && file.excel ? '<label>Sheet<select data-m="sheet">' + opt(mine.sheet, file.sheets.map(n => [n, n])) + '</select></label>' : '<label>Sheet <span class="hint">empty = the first</span><input type="text" data-m="sheet" value="' + esc(mine.sheet) + '" placeholder="Sheet1" spellcheck="false"></label>') : '')
       + (mine.kind === 'csv' ? '<label>Separator<select data-m="sep">' + opt(mine.sep, SEPS) + '</select></label><label>Text encoding<select data-m="encoding">' + opt(mine.encoding, [['', 'Standard (UTF-8)'], ['cp1252', 'Windows (cp1252): try if you get UnicodeDecodeError']]) + '</select></label>' : '')
       + (mine.kind !== 'parquet' ? '<label>Column names are on row <input type="number" min="1" max="100" data-m="header" value="' + esc(mine.header) + '"></label>' : '') + '</div>'
       + '<label class="wide">Your column names <span class="hint">paste the first row of your file, or print(list(df.columns)) and paste that</span><textarea data-m="head" rows="2" spellcheck="false" placeholder="order_id,customer_id,order_date,amount,status,region">' + esc(mine.head) + '</textarea></label>'
@@ -1979,6 +2358,73 @@ print(sorted(first["order_id"].tolist()))` },
     document.querySelectorAll('.ownstate').forEach(x => { x.hidden = !!mine.path.trim(); });
   }
   function saveMine() { keep('mine', mine); }
+
+  /* ---------- your file, read in this browser (lp_own.js, lp_xlsx.js): never uploaded, never saved ---------- */
+  const W = window.LP_OWN, XL = window.DFR_XLSX;
+  let file = null;   // { name, excel, book, sheets, rows, table, prof }
+  const fmt = n => Number(n).toLocaleString('en-US');
+  async function openFile(f) {
+    const msg = t => { const m = document.getElementById('fileMsg'); if (m) m.innerHTML = t; };
+    msg('<p class="msg info">Reading ' + esc(f.name) + '…</p>');
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    try {
+      if (/^(xlsx|xlsm)$/.test(ext)) {
+        const src = { name: f.name, size: f.size, read: async (a, b) => new Uint8Array(await f.slice(a, b).arrayBuffer()) };
+        const book = await XL.open(src), sheets = book.sheets.filter(x => !x.type || x.type === 'worksheet').map(x => x.name);
+        file = { name: f.name, excel: true, book, sheets };
+        mine.kind = 'excel'; mine.sheet = sheets.indexOf(mine.sheet) >= 0 ? mine.sheet : sheets[0];
+        await readSheet(true);
+      } else if (/^(csv|txt|tsv|dat)$/.test(ext)) {
+        const d = W.decode(new Uint8Array(await f.arrayBuffer())), sep = W.guessSep(d.text), rows = W.parseCsv(d.text, sep).filter(r => r.some(v => v.trim() !== ''));   // read_csv skips empty lines, and header= counts without them
+        file = { name: f.name, excel: false, rows };
+        Object.assign(mine, { kind: 'csv', sep: sep === '\t' ? '\\t' : sep, encoding: d.encoding, header: W.headerRow(rows) + 1 });
+        settle();
+      } else if (ext === 'parquet') { file = null; mine.kind = 'parquet'; msg('<p class="msg warn">The page can’t look inside a Parquet file. Its code still works: type the column names below.</p>'); }
+      else { msg('<p class="msg err">That isn’t a CSV, text or Excel (.xlsx) file. An old .xls needs saving as .xlsx first.</p>'); return; }
+      const base = String(mine.path || '').split(/[\\/]/).pop();
+      if (base !== f.name) mine.path = f.name;   // the browser only gives the file's name; the folder is the learner's to add
+      saveMine(); redrawPanel(); refreshFacts();
+    } catch (e) { file = null; msg('<p class="msg err">Couldn’t read ' + esc(f.name) + ': ' + esc(e.message) + '</p>'); }
+  }
+  async function readSheet(findHeader) {
+    const i = file.book.sheets.findIndex(x => x.name === mine.sheet), rows = [];
+    /* rows kept at their Excel row numbers (empty rows included), because pandas' header= counts every row of the sheet */
+    await XL.read(file.book, i < 0 ? 0 : i, { header: false, onHeader: () => {}, onBatch: b => { for (let k = 0; k < b.n; k++) rows[b.rowNos[k] - 1] = b.cols.map(c => (c[k] == null ? '' : c[k])); } });
+    for (let k = 0; k < rows.length; k++) if (!rows[k]) rows[k] = [];
+    file.rows = rows; if (findHeader) mine.header = W.headerRow(rows) + 1;
+    settle();
+  }
+  function settle() {
+    file.table = W.table(file.rows, Math.max(0, Number(mine.header) - 1)); file.prof = W.profile(file.table, file.excel);
+    mine.head = file.table.names.join(','); const r = W.roles(file.prof); Object.keys(r).forEach(k => { mine.roles[k] = r[k]; });
+  }
+  const tbl = (head, rows) => '<div class="tscroll"><table class="facts"><thead><tr>' + head.map(h => '<th scope="col">' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(typeof c === 'string' && c !== c.trim() ? '"' + c + '"' : c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  const colOf = k => file && file.table.names.indexOf(mine.roles[k]);
+  /* what the learner's file holds, for each lesson's "Try it on your data" */
+  function facts(id) {
+    if (!file) return '';
+    const t = file.table, P = file.prof, X = file.excel, ci = k => (colOf(k) >= 0 ? t.cols[colOf(k)] : null), role = k => mine.roles[k];
+    const out = [];
+    const shape = '<p>Your file has <b>' + fmt(t.rows) + ' rows</b> and <b>' + t.names.length + ' columns</b>, so <span class="mono">df.shape</span> is (' + t.rows + ', ' + t.names.length + ').</p>';
+    if (id === 'r1') out.push(shape, tbl(t.names, t.cols[0] ? t.cols[0].slice(0, 5).map((_, r) => t.cols.map(c => c[r])) : []));
+    else if (id === 'b6') { out.push(shape, '<p>The type pandas gives each column, and how many values it will treat as missing:</p>', tbl(['column', 'type', 'missing', 'different values'], P.map(p => [p.name, p.dtype, fmt(p.missing), fmt(p.distinct)])));
+      if (ci('cat')) out.push('<p>Most common values of ' + esc(role('cat')) + ':</p>', tbl([role('cat'), 'rows'], W.counts(ci('cat'), X, 8).map(([v, n]) => [v, fmt(n)]))); }
+    else if (id === 'b1') { const txt = P.filter(p => p.dtype === 'object'); out.push('<p>Columns pandas reads as text (<span class="mono">object</span>): ' + (txt.length ? txt.map(p => '<b>' + esc(p.name) + '</b>' + (p.numShare >= 0.8 ? ' (looks like numbers)' : p.dateShare >= 0.8 ? ' (looks like dates)' : '')).join(', ') : 'none') + '.</p>');
+      const idc = ci('id'); if (idc && idc.some(v => /^0\d/.test(String(v).trim()))) out.push('<p class="msg warn">' + esc(role('id')) + ' has values with leading zeros: read it as text (dtype=str), or 00123 becomes 123.</p>'); }
+    else if (id === 'b3' || id === 'i8') { const miss = P.filter(p => p.missing); out.push(miss.length ? tbl(['column', 'missing'], miss.map(p => [p.name, fmt(p.missing)])) : '<p>No missing values in any column.</p>');
+      if (id === 'i8') { const w = P.filter(p => p.naWords); out.push(w.length ? '<p>Of those, these were words in the file that pandas turns into missing (“N/A”, “null”…): ' + w.map(p => esc(p.name) + ' ' + fmt(p.naWords)).join(', ') + '.</p>' : '<p>None of the missing values were words like “N/A”: they were empty in the file.</p>'); } }
+    else if (id === 'b5') { const c = ci('cat'); if (c) { const sp = c.filter(v => v !== v.trim() && v.trim() !== '').length, raw = new Set(c.filter(v => v.trim())), clean = new Set(c.filter(v => v.trim()).map(v => v.trim().toLowerCase()));
+      out.push('<p>' + esc(role('cat')) + ': <b>' + fmt(sp) + '</b> value(s) with spaces around them; <b>' + fmt(raw.size) + '</b> different values as written, <b>' + fmt(clean.size) + '</b> once spaces and capitals are cleaned.</p>'); } }
+    else if (id === 'i9' || id === 'i13') { [['num', W.notNumbers, 'numbers'], ['date', W.notDates, 'dates']].forEach(([k, f, what]) => { const c = ci(k); if (!c) return; const bad = f(c, X), ex = Array.from(new Set(bad)).slice(0, 5);
+      out.push('<p>' + esc(role(k)) + ': <b>' + fmt(bad.length) + '</b> value(s) that aren’t ' + what + (ex.length ? ', for example ' + ex.map(v => '<span class="mono">' + esc(v) + '</span>').join(', ') : '') + '.</p>'); }); }
+    else if (id === 'i10') { const g = W.groupSum(t, role('cat'), role('num'), X, 10); if (g.length) out.push('<p>Rows and total of ' + esc(role('num')) + ' per ' + esc(role('cat')) + ', biggest first (numbers written as text counted where they can be read):</p>', tbl([role('cat'), 'rows', 'total'], g.map(e => [e.key, fmt(e.rows), e.total.toLocaleString('en-US', { maximumFractionDigits: 2 })]))); }
+    else if (id === 'i11' || id === 'i12') { const c = ci('id'); if (c) { const p = P[colOf('id')], trimmed = c.map(v => v.trim()).filter(v => v), rep = trimmed.length - new Set(trimmed).size;
+      out.push('<p>' + esc(role('id')) + ' is read as <span class="mono">' + p.dtype + '</span>. ' + (p.unique ? 'Every row has its own value: it’s unique.' : '<b>' + fmt(rep) + '</b> repeated value(s) once spaces are trimmed, and ' + fmt(p.missing) + ' empty.') + '</p>'); } }
+    else if (id === 'i16') { const c = ci('id'); if (c) { const keys = new Set(c.filter(v => !W.missing(v, X)).map(v => v.trim())); out.push('<p>' + fmt(t.rows) + ' rows hold ' + fmt(keys.size) + ' different ' + esc(role('id')) + ' values, so the latest-row step keeps about ' + fmt(keys.size + (c.some(v => W.missing(v, X)) ? 1 : 0)) + ' rows.</p>'); } }
+    else out.push(shape);
+    return '<div class="ownfacts"><h3>What the page found in your file</h3>' + out.join('') + '<p class="hint">Worked out by this page from ' + esc(file.name) + (file.excel ? ', sheet ' + esc(mine.sheet) : '') + '. When you run the code in Jupyter, its output should tell the same story.</p></div>';
+  }
+  function refreshFacts() { document.querySelectorAll('[data-facts]').forEach(b => { b.innerHTML = facts(b.dataset.facts); }); document.querySelectorAll('.ownstate').forEach(x => { x.hidden = !!mine.path.trim(); }); }
   const byId = id => L.find(l => l.id === id), inLevel = lv => L.filter(l => l.level === lv);
   const number = l => L.indexOf(l) + 1;
 
@@ -1986,11 +2432,26 @@ print(sorted(first["order_id"].tolist()))` },
   const KW = 'def|return|if|elif|else|for|while|in|not|and|or|import|from|as|raise|True|False|None|lambda|is|continue|break|with|try|except|pass';
   const RX = new RegExp('("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\')|(#[^\\n]*)|([rfbRFB]{0,2}"(?:\\\\.|[^"\\\\\\n])*"|[rfbRFB]{0,2}\'(?:\\\\.|[^\'\\\\\\n])*\')|\\b(' + KW + ')\\b|([^#"\'\\w]+|\\w+)', 'g');
   const hl = code => code.replace(RX, (m, doc, com, str, kw) => doc || str ? '<span class="tok-str">' + esc(m) + '</span>' : com ? '<span class="tok-com">' + esc(m) + '</span>' : kw ? '<span class="tok-kw">' + esc(m) + '</span>' : esc(m));
-  const codeBox = (code, label, id) => '<div class="code"><div class="cb"><span>' + esc(label || 'Python') + '</span><button type="button" class="btn" data-copy="' + esc(id) + '">Copy</button></div><pre>' + hl(code) + '</pre></div>';
+  const codeBox = (code, label, id) => (code ? (copies[id] = code) : 0, '') + '<div class="code"><div class="cb"><span>' + esc(label || 'Python') + '</span><button type="button" class="btn" data-copy="' + esc(id) + '">Copy</button></div><pre>' + hl(code) + '</pre></div>';
   const outBox = (o, err) => '<div class="out' + (err ? ' err' : '') + '"><div class="ol">' + (err ? 'You’ll see an error ending with' : o.varies ? 'You’ll see your own folder, something like' : 'You should see') + '</div><pre>' + esc(o.out || '(nothing printed)') + '</pre></div>'
     + (o.out3 ? '<details class="v3"><summary>pandas ' + esc(O.pandas3.split('.')[0]) + ' shows this a little differently</summary><pre>' + esc(o.out3) + '</pre></details>' : '');
   const copies = {};
 
+  /* Copy: the clipboard API where the browser allows it, else the older copy command, else select the code so Ctrl+C works.
+     Work PCs and pages opened from a file often refuse the first; the code is never left as "undefined". */
+  function copyCode(btn) {
+    const box = btn.closest('.code'), pre = box && box.querySelector('pre'), text = copies[btn.dataset.copy] != null ? copies[btn.dataset.copy] : (pre ? pre.textContent : '');
+    const said = t => { btn.textContent = t; clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = 'Copy'; }, 2200); };
+    const old = () => {
+      const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px'; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove(); btn.focus();
+      if (ok) return said('Copied');
+      if (pre) { const r = document.createRange(); r.selectNodeContents(pre); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+      said('Selected: press Ctrl+C');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) navigator.clipboard.writeText(text).then(() => said('Copied'), old); else old();
+  }
   function download(name, text, type) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' })); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -2052,9 +2513,9 @@ print(sorted(first["order_id"].tolist()))` },
       + '<div id="exMsg" aria-live="polite"></div><div class="reveal" id="hintBox" hidden><p><b>Hint:</b> ' + esc(l.exercise.hint) + '</p></div>'
       + '<div class="reveal" id="solBox" hidden>' + codeBox(l.exercise.solution, 'A solution (yours can differ and still be right)', l.id + 'sol') + outBox(o.exercise) + '</div></section>'
       + (l.id === 'r1' ? minePanel() : '')
-      + (l.own ? '<section class="card own" aria-labelledby="h-own"><h2 id="h-own">Try it on your data</h2><p>' + esc(l.own.text) + ' Your numbers will be your own, so there’s nothing to compare: read what it prints.</p>'
+      + (l.own ? '<section class="card own" aria-labelledby="h-own"><h2 id="h-own">Try it on your data</h2><p>' + esc(l.own.text) + ' Run it in Jupyter' + (file ? ', then compare what it prints with what the page found in your file, below.' : '. To see what your file holds before you run it, open the file in <a href="#/r1">lesson 1</a>.') + '</p>'
         + '<p class="msg info ownstate"' + (mine.path.trim() ? ' hidden' : '') + '>' + (l.id === 'r1' ? 'Fill in “Your data” above and this code uses your file.' : 'Set up your file in <a href="#/r1">lesson 1, Your data</a>, and this code uses your file and columns.') + '</p>'
-        + '<div data-own="' + l.id + '">' + codeBox('', 'Your data', 'own' + l.id) + '</div></section>' : '')
+        + '<div data-own="' + l.id + '">' + codeBox('', 'Your data', 'own' + l.id) + '</div><div data-facts="' + l.id + '"></div></section>' : '')
       + '<section class="card" aria-labelledby="h-mis"><h2 id="h-mis">Common mistakes</h2><ul class="learn">' + l.mistakes.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'
       + '<h3>Now you can…</h3><p>' + esc(l.done) + '</p></section>'
       + '<nav class="lnav" aria-label="Lessons">' + (prev ? '<a class="btn" href="#/' + prev.id + '">← ' + esc(prev.title) + '</a>' : '<a class="btn" href="#/">← All lessons</a>')
@@ -2062,7 +2523,7 @@ print(sorted(first["order_id"].tolist()))` },
       + (nxt ? '<a class="btn primary" href="#/' + nxt.id + '">' + esc(nxt.title) + ' →</a>' : '<a class="btn primary" href="#/">All lessons</a>') + '</nav>';
 
     if ($('minePanel')) { $('minePanel').querySelector('.ownread').innerHTML = '<h3>The line that reads your file</h3><div data-own="read">' + codeBox('', 'Reads your file', 'ownread') + '</div>'; }
-    refreshOwn();
+    refreshOwn(); refreshFacts();
     $('hint').onclick = () => { const b = $('hintBox'); b.hidden = !b.hidden; $('hint').setAttribute('aria-expanded', String(!b.hidden)); };
     $('sol').onclick = () => { const b = $('solBox'); b.hidden = !b.hidden; $('sol').setAttribute('aria-expanded', String(!b.hidden)); $('sol').textContent = b.hidden ? 'Show the solution' : 'Hide the solution'; };
     $('compare').onclick = () => {
@@ -2093,10 +2554,10 @@ print(sorted(first["order_id"].tolist()))` },
   }
   document.addEventListener('click', e => {
     const c = e.target.closest('[data-copy]'), f = e.target.closest('[data-file]'), nb = e.target.closest('[data-nb]'), ch = e.target.closest('[data-check]');
-    if (c) { const text = copies[c.dataset.copy]; const ok = () => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy'; }, 1400); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => { c.textContent = 'Select and copy'; }); else c.textContent = 'Select and copy'; }
+    if (c) copyCode(c);
     if (f) { const n = f.dataset.file; if (D.files[n]) download(n, D.files[n], 'text/csv'); else { const b = atob(O.files[n]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); download(n, u, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); } }
     if (nb) { const l = byId(nb.dataset.nb); download(String(number(l)).padStart(2, '0') + '_' + l.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '.ipynb', notebook(l), 'application/json'); }
+    if (e.target.closest('#pickFile')) { $('fileIn').click(); return; }
     if (ch) checkQuiz(byId(location.hash.replace(/^#\/?/, '')), Number(ch.dataset.check));
   });
   document.addEventListener('input', e => {
@@ -2107,20 +2568,23 @@ print(sorted(first["order_id"].tolist()))` },
   });
   document.addEventListener('change', e => {
     const el = e.target; if (!el.dataset) return;
-    if (el.dataset.role) { mine.roles[el.dataset.role] = el.value; saveMine(); refreshOwn(); return; }
+    if (el.id === 'fileIn' && el.files && el.files[0]) { openFile(el.files[0]); return; }
+    if (el.dataset.m === 'sheet' && el.tagName === 'SELECT' && file && file.excel) { mine.sheet = el.value; readSheet(true).then(() => { saveMine(); redrawPanel(el); refreshFacts(); }); return; }
+    if (el.dataset.m === 'header' && file) { mine.header = Math.max(1, Number(el.value) || 1); settle(); saveMine(); redrawPanel(el); refreshFacts(); return; }
+    if (el.dataset.role) { mine.roles[el.dataset.role] = el.value; saveMine(); refreshOwn(); refreshFacts(); return; }
     if (el.dataset.m && el.tagName === 'SELECT') { mine[el.dataset.m] = el.value; saveMine(); redrawPanel(el); }
   });
   function redrawPanel(focus) {
     const p = $('minePanel'); if (!p) return; const key = focus && (focus.dataset.m || focus.dataset.role);
     const pos = focus && focus.selectionStart; p.outerHTML = minePanel();
     $('minePanel').querySelector('.ownread').innerHTML = '<h3>The line that reads your file</h3><div data-own="read">' + codeBox('', 'Reads your file', 'ownread') + '</div>';
-    refreshOwn(); const f = key && document.querySelector('[data-m="' + key + '"]'); if (f) { f.focus(); if (pos != null && f.setSelectionRange) try { f.setSelectionRange(pos, pos); } catch (x) { /* number boxes */ } }
+    refreshOwn(); refreshFacts(); const f = key && document.querySelector('[data-m="' + key + '"]'); if (f) { f.focus(); if (pos != null && f.setSelectionRange) try { f.setSelectionRange(pos, pos); } catch (x) { /* number boxes */ } }
   }
   function redrawRoles() { document.querySelectorAll('[data-role]').forEach(s => { const cols = headCols(); s.innerHTML = '<option value="">(none)</option>' + cols.map(c => '<option' + (c === mine.roles[s.dataset.role] ? ' selected' : '') + '>' + esc(c) + '</option>').join(''); }); }
   $('pdv').textContent = O.pandas;
   window.addEventListener('hashchange', route);
   route();
-  window.LP_UI = { notebook };
+  window.LP_UI = { notebook, copies };
 })();
 
 </script>

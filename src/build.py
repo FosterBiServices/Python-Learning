@@ -15,7 +15,7 @@ ICON_PNG = b64(os.path.join(SRC, 'brand', 'foster-bi-icon-64.png'), 'image/png')
 CSS = rd(P, 'base.css') + '\n' + rd(P, 'lp.css')
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
          '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">')
-SCRIPTS = ['lp_data.js', 'lp_lessons.js', 'lp_outputs.js', 'lp_ui.js']
+SCRIPTS = ['lp_data.js', 'lp_lessons.js', 'lp_outputs.js', 'lp_xlsx.js', 'lp_own.js', 'lp_ui.js']
 TITLE = 'Learn Python for Data'
 DESC = 'Short Python lessons for data work, from your first variable to pipelines you can trust: steps to run, questions to check what you understood, and exercises.'
 def main():

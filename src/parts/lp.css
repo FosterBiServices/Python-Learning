@@ -76,3 +76,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .msg.info a{color:inherit}
 .mono{font-family:var(--mono);font-size:.92em}
 .mine label.wide input{width:100%;max-width:640px}
+.openrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.openrow .hint{color:var(--muted);font-size:13px;max-width:60ch}
+.ownfacts{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-left:3px solid var(--info);border-radius:9px;padding:10px 14px;background:var(--surface)}
+.ownfacts h3{margin:0;font-size:15px}
+.ownfacts p{margin:0}
+.ownfacts .hint{color:var(--muted);font-size:12.5px}
+.tscroll{overflow-x:auto;max-width:100%}
+table.facts{border-collapse:collapse;font-size:13px;font-family:var(--mono)}
+table.facts th,table.facts td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;white-space:nowrap}
+table.facts th{color:var(--muted);font-weight:500}
